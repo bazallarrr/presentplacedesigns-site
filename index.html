@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baztec — Custom data visuals for Microsoft Power BI</title>
+<meta name="description" content="Baztec designs and builds custom data visualisations for Microsoft Power BI. A trading name of Present Place Designs, Folkestone, Kent, United Kingdom.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7F8FA;
+    --rule:#DCE1E8;
+    --ink:#141A22;
+    --ink-soft:#4A5665;
+    --indigo:#2A3B72;
+    --amber:#C8801B;
+    --cell:#FFFFFF;
+    --measure:38rem;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:var(--paper);
+    background-image:
+      linear-gradient(to right, var(--rule) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+    background-size:64px 64px;
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    font-size:17px;
+    line-height:1.65;
+  }
+  .shell{max-width:960px;margin:0 auto;padding:0 24px;}
+  .plate{
+    background:var(--cell);
+    border:1px solid var(--rule);
+    margin:48px 0;
+  }
+
+  /* ---- masthead ---- */
+  header.mast{padding:44px 40px 36px;border-bottom:1px solid var(--rule);}
+  .eyebrow{
+    font-family:"IBM Plex Mono",ui-monospace,monospace;
+    font-size:.7rem;font-weight:500;
+    letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-soft);margin:0 0 18px;
+  }
+  .wordmark{
+    font-family:"Space Grotesk",sans-serif;
+    font-weight:700;font-size:clamp(2.6rem,7vw,4rem);
+    letter-spacing:-.03em;line-height:1;margin:0;
+    color:var(--indigo);
+  }
+  .wordmark .tick{color:var(--amber);}
+  .lede{
+    margin:22px 0 0;max-width:var(--measure);
+    font-size:1.12rem;color:var(--ink-soft);
+  }
+
+  /* ---- generic section ---- */
+  section{padding:36px 40px;border-bottom:1px solid var(--rule);}
+  section:last-of-type{border-bottom:0;}
+  h2{
+    font-family:"IBM Plex Mono",ui-monospace,monospace;
+    font-size:.7rem;font-weight:500;
+    letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-soft);margin:0 0 18px;
+  }
+  h3{
+    font-family:"Space Grotesk",sans-serif;
+    font-size:1.15rem;font-weight:700;letter-spacing:-.01em;
+    margin:0 0 6px;color:var(--ink);
+  }
+  p{margin:0 0 14px;max-width:var(--measure);}
+  p:last-child{margin-bottom:0;}
+  a{color:var(--indigo);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;}
+  a:hover{color:var(--amber);}
+  a:focus-visible{outline:2px solid var(--amber);outline-offset:3px;}
+
+  /* ---- details table ---- */
+  dl.reg{margin:0;display:grid;gap:1px;background:var(--rule);border:1px solid var(--rule);}
+  @media(min-width:720px){dl.reg{grid-template-columns:auto 1fr;}}
+  dl.reg dt{
+    background:var(--cell);padding:13px 18px;
+    font-family:"IBM Plex Mono",ui-monospace,monospace;
+    font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-soft);white-space:nowrap;
+  }
+  dl.reg dd{background:var(--cell);padding:13px 18px;margin:0;}
+
+  footer{padding:26px 40px;font-size:.85rem;color:var(--ink-soft);}
+  footer p{margin:0;max-width:none;}
+
+  @media(max-width:600px){
+    header.mast,section,footer{padding-left:22px;padding-right:22px;}
+    body{background-size:44px 44px;}
+  }
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="plate">
+
+  <header class="mast">
+    <p class="eyebrow">Folkestone, Kent, United Kingdom</p>
+    <h1 class="wordmark">Baztec<span class="tick">.</span></h1>
+    <p class="lede">We design and build custom data visualisations for Microsoft Power BI, for teams who need dense numbers to stay readable.</p>
+  </header>
+
+  <section>
+    <h2>What we do</h2>
+    <p>Baztec designs and builds custom visuals for Microsoft Power BI. Each one is written in TypeScript against the Power BI Visuals API and developed against Microsoft's AppSource certification requirements from the outset, rather than retrofitted to them.</p>
+    <p>Our visuals are published individually on Microsoft AppSource as they're completed. This page will list them as they go live.</p>
+  </section>
+
+  <section>
+    <h2>Source</h2>
+    <p>Our visuals are developed in the open. Source repositories are linked from AppSource, and from <a href="https://github.com/bazallarrr">github.com/bazallarrr</a>.</p>
+  </section>
+
+  <section>
+    <h2>Support</h2>
+    <p>For questions about a visual, bug reports or licensing, email <a href="mailto:krystal@presentplacedesigns.com">krystal@presentplacedesigns.com</a>. We aim to reply within two working days.</p>
+  </section>
+
+  <section>
+    <h2>Business details</h2>
+    <dl class="reg">
+      <dt>Trading name</dt>
+      <dd>Baztec</dd>
+      <dt>Legal entity</dt>
+      <dd>Present Place Designs</dd>
+      <dt>Business type</dt>
+      <dd>Sole trader, registered with HM Revenue &amp; Customs, United Kingdom</dd>
+      <dt>Address</dt>
+      <dd>23 Lancaster Drive, Hawkinge, Folkestone, Kent, CT18 7SW, United Kingdom</dd>
+      <dt>Contact</dt>
+      <dd><a href="mailto:krystal@presentplacedesigns.com">krystal@presentplacedesigns.com</a></dd>
+      <dt>Domain</dt>
+      <dd>presentplacedesigns.com</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>&copy; 2026 Present Place Designs, trading as Baztec. <a href="privacy.html">Privacy policy</a></p>
+  </footer>
+
+</div>
+</div>
+</body>
+</html>
