@@ -19,7 +19,9 @@ rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
 
 # version number follows the arcade version, so every new game is an upgrade
 VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
-sed -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VERSION\"/" \
+APP_BUILD=1   # bump when only the app wrapper changes (no new games)
+CODE=$((VERSION * 100 + APP_BUILD))
+sed -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/" \
     -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"1.$VERSION\"/" AndroidManifest.xml > "$OUT/AndroidManifest.xml"
 
 # resources: strings + app icon
