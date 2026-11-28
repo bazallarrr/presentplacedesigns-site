@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Unicorn Stars</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;}
+  body{font-family:"Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#1A1446;}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;}
+  .home{
+    position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:10;
+    width:64px;height:64px;border-radius:50%;background:#fff;font-size:34px;
+    box-shadow:0 4px 0 rgba(0,0,0,.3);text-decoration:none;display:flex;align-items:center;justify-content:center;
+  }
+  .score{
+    position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));z-index:10;
+    background:#fff;color:#6A1B9A;font-size:30px;font-weight:bold;padding:8px 20px;border-radius:32px;
+    box-shadow:0 4px 0 rgba(0,0,0,.3);
+  }
+  .panel{
+    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(26,20,70,.55);z-index:20;color:#fff;text-align:center;padding:20px;
+  }
+  .panel h1{font-size:clamp(40px,10vw,72px);margin:0 0 10px;text-shadow:0 4px 0 rgba(0,0,0,.3);}
+  .panel p{font-size:26px;margin:0 0 28px;line-height:1.4;}
+  .big{
+    font:inherit;font-size:32px;font-weight:bold;color:#fff;background:#EC407A;border:none;
+    padding:18px 44px;border-radius:40px;box-shadow:0 8px 0 #AD1457;
+  }
+  .big:active{transform:translateY(6px);box-shadow:0 2px 0 #AD1457;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+<a class="home" href="../" aria-label="Back to arcade">🏠</a>
+<div class="score" id="score">⭐ 0 / 10</div>
+<canvas id="c"></canvas>
+
+<div class="panel" id="start">
+  <h1>🦄 Unicorn Stars</h1>
+  <p>Move your finger 👆<br>Catch 10 stars! ⭐</p>
+  <button class="big" id="go">Play!</button>
+</div>
+<div class="panel hidden" id="win" style="background:rgba(26,20,70,.25)">
+  <h1>🌈 You did it!</h1>
+  <p>The unicorn got a rainbow!</p>
+  <button class="big" id="again">Again!</button>
+</div>
+
+<script>
+  // ---- Setup ----
+  const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+  let W, H, S; // S = size unit, based on the smaller side of the screen
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    W = innerWidth; H = innerHeight; S = Math.min(W, H);
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    makeSky();
+  }
+
+  // ---- Sound (made in code) ----
+  let audio;
+  function tone(freq, start, len, type = "sine", vol = 0.2) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime + start;
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.05);
+    } catch (e) {}
+  }
+  // Twinkle: quick sparkly notes going up, a bit higher each star
+  function twinkle(n) {
+    const base = 880 * Math.pow(2, (n % 8) / 12);
+    [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, i * 0.05, 0.3, "sine", 0.15));
+  }
+  function rainbowSong() {
+    [523, 587, 659, 784, 880, 1047, 1319].forEach((f, i) => tone(f, i * 0.12, 0.4, "triangle", 0.2));
+  }
+
+  // ---- Background sky ----
+  let sky = [];
+  function makeSky() {
+    sky = [];
+    const n = Math.round(W * H / 6000);
+    for (let i = 0; i < n; i++) sky.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 + 0.4, p: Math.random() * 6 });
+  }
+  function drawSky(t) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#1A1446"); g.addColorStop(0.6, "#4A2A7A"); g.addColorStop(1, "#8E4C9E");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fff";
+    sky.forEach(s => {
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + s.p);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    // moon
+    ctx.fillStyle = "#FFF59D";
+    ctx.beginPath(); ctx.arc(W * 0.82, H * 0.2, S * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#4A2A7A";
+    ctx.beginPath(); ctx.arc(W * 0.82 + S * 0.035, H * 0.2 - S * 0.02, S * 0.06, 0, Math.PI * 2); ctx.fill();
+    // grassy hill
+    ctx.fillStyle = "#2E7D32";
+    ctx.beginPath(); ctx.ellipse(W / 2, H + S * 0.02, W * 0.8, S * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---- Shapes ----
+  function starPath(x, y, r, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.45 : r, a = rot + i * Math.PI / 5 - Math.PI / 2;
+      ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    ctx.closePath();
+  }
+  function drawStar(s) {
+    ctx.save();
+    ctx.shadowColor = "#FFEB3B"; ctx.shadowBlur = 18;
+    starPath(s.x, s.y, s.r, s.rot);
+    ctx.fillStyle = "#FFD740"; ctx.fill();
+    ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = "#FFF8E1"; starPath(s.x, s.y, s.r, s.rot); ctx.stroke();
+  }
+  function drawUnicorn(t) {
+    const size = S * 0.2;
+    const bob = playing ? Math.sin(t * 8) * size * 0.04 : 0;
+    ctx.save();
+    ctx.translate(uni.x, uni.y + bob);
+    ctx.scale(uni.face, 1); // face the way she is moving
+    // glow so it shows up on the dark sky
+    ctx.shadowColor = "#F8BBD0"; ctx.shadowBlur = 25;
+    ctx.font = size + "px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.scale(-1, 1); // the emoji looks left; flip so face=1 means looking right
+    ctx.fillText("🦄", 0, 0);
+    ctx.restore();
+  }
+  function drawRainbow(progress) {
+    const cols = ["#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA"];
+    const cx = W / 2, cy = H * 0.85, R = Math.min(W * 0.48, H * 0.7), band = R * 0.07;
+    ctx.lineWidth = band; ctx.lineCap = "round";
+    cols.forEach((c, i) => {
+      ctx.strokeStyle = c;
+      ctx.beginPath(); ctx.arc(cx, cy, R - i * band, Math.PI, Math.PI + Math.PI * progress); ctx.stroke();
+    });
+  }
+
+  // ---- Game state ----
+  const GOAL = 10;
+  let stars = [], sparks = [], caught = 0, playing = false, won = false, wonAt = 0, spawn = 0, last = 0;
+  const uni = { x: 0, y: 0, tx: 0, face: 1 };
+  const scoreEl = document.getElementById("score");
+
+  function placeUnicorn() { uni.y = H - S * 0.17; uni.x = uni.x || W / 2; uni.tx = uni.tx || uni.x; }
+  resize(); placeUnicorn();
+  addEventListener("resize", () => { resize(); placeUnicorn(); });
+
+  function aim(e) { if (playing) uni.tx = e.clientX; }
+  cv.addEventListener("pointerdown", aim);
+  cv.addEventListener("pointermove", aim);
+
+  function newStar() {
+    const r = S * (0.05 + Math.random() * 0.02);
+    stars.push({
+      x: r + Math.random() * (W - 2 * r), y: -r, r, rot: 0,
+      spin: (Math.random() - 0.5) * 3,
+      speed: H * (0.16 + Math.random() * 0.08) // slow enough for little hands
+    });
+  }
+
+  function catchStar(s) {
+    caught++;
+    twinkle(caught);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 100 + Math.random() * 220;
+      sparks.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7,
+        col: ["#FFD740", "#F48FB1", "#B39DDB", "#80DEEA"][i % 4] });
+    }
+    scoreEl.textContent = "⭐ " + caught + " / " + GOAL;
+    if (caught >= GOAL) {
+      playing = false; won = true; wonAt = performance.now(); stars = [];
+      rainbowSong();
+      setTimeout(() => show("win"), 1300);
+    }
+  }
+
+  // ---- Main loop ----
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; const t = now / 1000;
+    drawSky(t);
+
+    if (won) drawRainbow(Math.min(1, (now - wonAt) / 1200));
+
+    if (playing) {
+      spawn -= dt;
+      if (spawn <= 0 && stars.length < 4) { newStar(); spawn = 0.9 + Math.random() * 0.5; }
+      // unicorn glides toward the finger
+      const dx = uni.tx - uni.x;
+      if (Math.abs(dx) > 2) uni.face = dx > 0 ? 1 : -1;
+      uni.x += dx * Math.min(1, dt * 10);
+      uni.x = Math.max(S * 0.1, Math.min(W - S * 0.1, uni.x));
+    }
+
+    // stars fall; ones she misses just float away (no telling off)
+    const catchR = S * 0.13; // generous catch area
+    for (let i = stars.length - 1; i >= 0; i--) {
+      const s = stars[i];
+      s.y += s.speed * dt; s.rot += s.spin * dt;
+      if (Math.hypot(s.x - uni.x, s.y - uni.y) < catchR + s.r) { stars.splice(i, 1); catchStar(s); continue; }
+      if (s.y > H + s.r) { stars.splice(i, 1); continue; }
+      drawStar(s);
+    }
+
+    drawUnicorn(t);
+
+    sparks.forEach(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt;
+      ctx.globalAlpha = Math.max(0, p.life / 0.7);
+      starPath(p.x, p.y, 7, 0); ctx.fillStyle = p.col; ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    sparks = sparks.filter(p => p.life > 0);
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- Screens ----
+  function show(id) { ["start", "win"].forEach(p => document.getElementById(p).classList.toggle("hidden", p !== id)); }
+  function start() {
+    caught = 0; stars = []; won = false; playing = true; spawn = 0.3;
+    scoreEl.textContent = "⭐ 0 / " + GOAL;
+    show(null); twinkle(0);
+  }
+  document.getElementById("go").onclick = start;
+  document.getElementById("again").onclick = start;
+</script>
+</body>
+</html>
