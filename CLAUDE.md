@@ -28,7 +28,7 @@ Follow `games/play/bubble-pop.html` as the reference pattern. Hard rules:
   big tap targets (≥ 64px), generous hit areas, `touch-action:none`, no pinch zoom, no hover-only UI.
 - **Early reader friendly:** very few words, short and simple, big font (≥ 24px). Use emoji and pictures
   to explain. A "Play!" start screen with one-sentence instructions.
-- A 🏠 home button (top-left, `href="../"`) on every screen, back to the arcade.
+- A 🏠 home button (top-left, `href="../index.html"`, the full filename so it also works inside the Android app) on every screen, back to the arcade.
 - Encouraging, never punishing: no harsh "game over". Use "Try again! 💪", celebrations, stars, sounds.
 - Sound effects should be cheerful and short. Start audio only after the first tap.
 - Include `<meta name="robots" content="noindex, nofollow">`.
@@ -54,6 +54,17 @@ Follow `games/play/bubble-pop.html` as the reference pattern. Hard rules:
   online, the game appears and is saved for offline play.
 - Changes to an existing game: same steps (edit the file, bump `ARCADE_VERSION`, test, PR).
 
+### 7. Rebuild the tablet app (Amazon Fire / Amazon Kids)
+Her main device is an Amazon Fire Kids tablet, which runs the arcade as an Android app (APK) with all
+games built in, fully offline, with no internet permission.
+- Install tools once per session:
+  `apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23`
+- Build: `android/build.sh`. Set `FACES_DIR` to a folder of `icon-*.png` family faces to bake them into
+  Space Kitty for the APK only. **Never commit family photos/faces to this repo; the site is public.**
+- The APK must be signed with the **same keystore** each time (`ARCADE_KEYSTORE`) or it won't install
+  as an update. Ask the parent for the keystore file if it isn't in the session. Never commit it.
+- Send the APK to the parent with SendUserFile. The version number follows `ARCADE_VERSION`.
+
 ## Arcade files
 - `games/index.html`: arcade menu (reads `list.js`)
 - `games/list.js`: list of games + `ARCADE_VERSION`
@@ -61,3 +72,4 @@ Follow `games/play/bubble-pop.html` as the reference pattern. Hard rules:
 - `games/manifest.webmanifest`, `games/icon-*.png`: installable app
 - `games/play/*.html`: one file per game
 - `games/IDEAS.md`: idea prompts for the child
+- `android/`: Android app wrapper (`MainActivity.java`, manifest, `build.sh`); `build/` and keystores are git-ignored
