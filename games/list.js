@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 2;
+self.ARCADE_VERSION = 3;
 
 self.ARCADE_GAMES = [
   {
@@ -17,6 +17,14 @@ self.ARCADE_GAMES = [
     name: "Unicorn Stars",
     emoji: "🦄",
     colour: "#AB47BC",
+    by: "Made by my daughter",
+    added: "2026-11-28"
+  },
+  {
+    file: "space-kitty.html",
+    name: "Space Kitty",
+    emoji: "🐱",
+    colour: "#3949AB",
     by: "Made by my daughter",
     added: "2026-11-28"
   }
