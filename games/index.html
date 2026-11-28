@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7E57C2">
+<title>My Game Arcade</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{
+    background:linear-gradient(160deg,#7E57C2 0%,#5C6BC0 55%,#26A69A 100%) fixed;
+    font-family:"Comic Sans MS","Chalkboard SE","Baloo 2",system-ui,sans-serif;
+    color:#fff;
+    padding:max(16px,env(safe-area-inset-top)) 16px 32px;
+    user-select:none;
+  }
+  h1{text-align:center;font-size:clamp(30px,7vw,52px);margin:12px 0 4px;text-shadow:0 4px 0 rgba(0,0,0,.2);}
+  .sub{text-align:center;font-size:20px;margin:0 0 24px;opacity:.9;}
+  .grid{
+    display:grid;gap:18px;max-width:900px;margin:0 auto;
+    grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  }
+  a.tile{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    aspect-ratio:1;border-radius:28px;text-decoration:none;color:#fff;
+    box-shadow:0 8px 0 rgba(0,0,0,.22);position:relative;
+    transition:transform .1s;padding:10px;text-align:center;
+  }
+  a.tile:active{transform:translateY(6px);box-shadow:0 2px 0 rgba(0,0,0,.22);}
+  .emoji{font-size:clamp(56px,14vw,80px);line-height:1.1;}
+  .name{font-size:22px;font-weight:bold;margin-top:6px;text-shadow:0 2px 0 rgba(0,0,0,.25);}
+  .new{
+    position:absolute;top:-8px;right:-8px;background:#FFD54F;color:#5D4037;
+    font-size:16px;font-weight:bold;padding:4px 10px;border-radius:14px;transform:rotate(12deg);
+  }
+  .status{text-align:center;margin-top:28px;font-size:16px;opacity:.85;}
+</style>
+</head>
+<body>
+  <h1>🎮 My Game Arcade</h1>
+  <p class="sub">Tap a game to play!</p>
+  <div class="grid" id="grid"></div>
+  <p class="status" id="status"></p>
+
+<script src="list.js"></script>
+<script>
+  const grid = document.getElementById("grid");
+  const twoWeeks = 14 * 24 * 3600 * 1000;
+  [...ARCADE_GAMES].reverse().forEach(g => {
+    const a = document.createElement("a");
+    a.className = "tile";
+    a.href = "play/" + g.file;
+    a.style.background = g.colour || "#FF7043";
+    const isNew = g.added && (Date.now() - new Date(g.added).getTime()) < twoWeeks;
+    a.innerHTML =
+      '<div class="emoji"></div><div class="name"></div>' + (isNew ? '<div class="new">NEW!</div>' : "");
+    a.querySelector(".emoji").textContent = g.emoji || "🎲";
+    a.querySelector(".name").textContent = g.name;
+    grid.appendChild(a);
+  });
+
+  const status = document.getElementById("status");
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready)
+      .then(() => { status.textContent = "✅ Ready to play without internet"; })
+      .catch(() => {});
+  }
+</script>
+</body>
+</html>
