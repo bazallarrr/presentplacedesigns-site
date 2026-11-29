@@ -5,7 +5,7 @@
 #   sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
 #
 # Usage:  android/build.sh
-#   FACES_DIR=/path/to/faces  -> bake icon-*.png family faces into Space Kitty (this APK only,
+#   FACES_DIR=/path/to/faces  -> bake icon-*.png family faces into the games (this APK only,
 #                                never into the repo/website)
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
@@ -34,12 +34,12 @@ mkdir -p "$OUT/assets/games"
 cp -r "$ROOT/games/." "$OUT/assets/games/"
 rm -f "$OUT/assets/games/IDEAS.md"
 
-# optional: family faces as Space Kitty ammo (APK only)
+# optional: family faces for games that use them (Space Kitty ammo, Cake Castle heroes/bosses). APK only.
 if [ -n "${FACES_DIR:-}" ]; then
-  python3 - "$FACES_DIR" "$OUT/assets/games/play/space-kitty.html" <<'EOF'
+  python3 - "$FACES_DIR" "$OUT/assets/games/play" <<'EOF'
 import sys, glob, io, base64
 from PIL import Image
-faces_dir, game = sys.argv[1], sys.argv[2]
+faces_dir, play_dir = sys.argv[1], sys.argv[2]
 order = ['daughter', 'dad', 'big-brother', 'brother']
 files = sorted(glob.glob(faces_dir + '/icon-*.png'), key=lambda f: next((i for i, n in enumerate(order) if f.endswith('icon-%s.png' % n)), 99))
 files = [f for f in files if not f.endswith('-128.png')]
@@ -49,10 +49,12 @@ for f in files:
     bg = Image.new('RGB', im.size, (49, 27, 146)); bg.paste(im, (0, 0), im)
     b = io.BytesIO(); bg.save(b, 'JPEG', quality=85)
     data.append('data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode())
-src = open(game).read()
-assert 'const PRESET_FACES = [];' in src
-open(game, 'w').write(src.replace('const PRESET_FACES = [];', 'const PRESET_FACES = ' + str(data).replace("'", '"') + ';'))
-print('baked %d faces into Space Kitty' % len(data))
+for game in sorted(glob.glob(play_dir + '/*.html')):
+    src = open(game).read()
+    if 'const PRESET_FACES = [];' not in src:
+        continue
+    open(game, 'w').write(src.replace('const PRESET_FACES = [];', 'const PRESET_FACES = ' + str(data).replace("'", '"') + ';'))
+    print('baked %d faces into %s' % (len(data), game.split('/')[-1]))
 EOF
 fi
 
