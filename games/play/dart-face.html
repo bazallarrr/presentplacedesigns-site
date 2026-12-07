@@ -100,6 +100,7 @@
   <div class="row">
     <button class="big" id="again">Play again</button>
     <button class="small" id="faces">Change faces</button>
+    <button class="small" id="menu">Players</button>
   </div>
 </div>
 
@@ -178,7 +179,7 @@ let stuck = [];               // darts in the board this turn
 let flying = null;            // dart in the air
 let hand = null;              // dart being swiped
 let pops = [];                // floating score text
-let squish = { t: -9, x: 0, y: 0 };
+let squish = { t: -1e9, x: 0, y: 0 };
 let lastPower = null;         // for the power meter
 let setupFor = 0;
 const COLS = ["#E53935", "#1E88E5"];
@@ -230,6 +231,7 @@ function startGame() {
 }
 $("again").onclick = () => { audio(); startGame(); };
 $("faces").onclick = () => { audio(); beginSetup(0); };
+$("menu").onclick = () => { mode = "menu"; scores = [0, 0]; stuck = []; show("start"); hud(); };
 $("passGo").onclick = () => { audio(); mode = "play"; show(null); };
 
 // ---------- end of turn ----------

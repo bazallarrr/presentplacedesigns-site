@@ -65,6 +65,7 @@ games built in, fully offline, with no internet permission.
   Space Kitty for the APK only. **Never commit family photos/faces to this repo; the site is public.**
 - Build twice: with `KIDS_ONLY=1` for her Fire tablet (hidden grown-up games are left out completely),
   and without it for the parent's phone.
+- A stand-alone app of one game (e.g. Dart Face to share with grown-ups): `SINGLE_GAME=dart-face android/build.sh`.
 - The APK must be signed with the **same keystore** each time (`ARCADE_KEYSTORE`) or it won't install
   as an update. Ask the parent for the keystore file if it isn't in the session. Never commit it.
 - Send the APK to the parent with SendUserFile. The version number follows `ARCADE_VERSION`.

@@ -8,6 +8,8 @@
 #   FACES_DIR=/path/to/faces  -> bake icon-*.png family faces into the games (this APK only,
 #                                never into the repo/website)
 #   KIDS_ONLY=1               -> leave out the hidden grown-up games (for the kids' Fire tablet)
+#   SINGLE_GAME=dart-face     -> a stand-alone app of just that game (own name, icon and package),
+#                                e.g. Dart Face for grown-ups. Output: build/<Name>.apk
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
 set -euo pipefail
@@ -22,7 +24,16 @@ rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
 VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
 APP_BUILD=1   # bump when only the app wrapper changes (no new games)
 CODE=$((VERSION * 100 + APP_BUILD))
-sed -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/" \
+PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
+if [ -n "${SINGLE_GAME:-}" ]; then
+  GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
+  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}; ORIENT=portrait
+  VERSION=1; CODE=$((100 + APP_BUILD))
+fi
+sed -e "s/package=\"[^\"]*\"/package=\"$PKG\"/" \
+    -e "s/android:name=\".MainActivity\"/android:name=\"com.presentplacedesigns.arcade.MainActivity\"/" \
+    -e "s/android:screenOrientation=\"[^\"]*\"/android:screenOrientation=\"$ORIENT\"/" \
+    -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/" \
     -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"1.$VERSION\"/" AndroidManifest.xml > "$OUT/AndroidManifest.xml"
 
 # resources: strings + app icon
@@ -47,6 +58,38 @@ for b in re.findall(r',?\n  \{[^{}]*?\}', src):
         print('kids build: left out ' + f)
 open(p, 'w').write(src)
 PYEOF
+fi
+
+# stand-alone game app: the game itself becomes the start page, with its own name and icon
+if [ -n "${SINGLE_GAME:-}" ]; then
+  G="$OUT/assets/games"; tmp=$(mktemp -d)
+  sed '/class="home"/d' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
+  sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
+  python3 - "$OUT/res/drawable/icon.png" <<'PYEOF'
+import sys, math
+from PIL import Image, ImageDraw
+S = 512; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(43, 29, 20))
+c, R = S / 2, S * 0.40
+d.ellipse((c - R * 1.1, c - R * 1.1, c + R * 1.1, c + R * 1.1), fill=(17, 17, 17))
+for i in range(20):
+    a0, a1 = -99 + i * 18, -81 + i * 18
+    for r0, r1, cols in ((1, .95, ((198, 40, 40), (46, 125, 50))), (.95, .63, ((26, 26, 26), (243, 229, 196))),
+                         (.63, .58, ((198, 40, 40), (46, 125, 50))), (.58, .1, ((26, 26, 26), (243, 229, 196)))):
+        d.pieslice((c - R * r0, c - R * r0, c + R * r0, c + R * r0), a0, a1, fill=cols[i % 2])
+d.ellipse((c - R * .1, c - R * .1, c + R * .1, c + R * .1), fill=(46, 125, 50))
+d.ellipse((c - R * .04, c - R * .04, c + R * .04, c + R * .04), fill=(198, 40, 40))
+# a dart stuck near the bull
+tx, ty = c + 18, c - 14; ang = math.radians(35); L = 210
+ex, ey = tx + math.sin(ang) * L, ty + math.cos(ang) * L
+d.line((tx, ty, ex, ey), fill=(69, 90, 100), width=16)
+fx, fy = tx + math.sin(ang) * L * .8, ty + math.cos(ang) * L * .8
+px, py = math.cos(ang) * 46, -math.sin(ang) * 46
+d.polygon([(fx, fy), (ex + px, ey + py), (ex, ey), (ex - px, ey - py)], fill=(229, 57, 53))
+im.save(sys.argv[1])
+PYEOF
+  echo "single game app: $GAME_NAME ($PKG)"
 fi
 
 # optional: family faces for games that use them (Space Kitty ammo, Cake Castle heroes/bosses). APK only.
@@ -89,6 +132,6 @@ if [ ! -f "$KS" ]; then
     -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=My Game Arcade" >/dev/null 2>&1
 fi
 apksigner sign --ks "$KS" --ks-pass pass:arcade-kids --key-pass pass:arcade-kids --ks-key-alias arcade \
-  --out "$OUT/MyGameArcade.apk" "$OUT/aligned.apk"
-apksigner verify "$OUT/MyGameArcade.apk"
-echo "Built $(pwd)/$OUT/MyGameArcade.apk (version 1.$VERSION)"
+  --out "$OUT/$APK_NAME.apk" "$OUT/aligned.apk"
+apksigner verify "$OUT/$APK_NAME.apk"
+echo "Built $(pwd)/$OUT/$APK_NAME.apk (version 1.$VERSION)"
