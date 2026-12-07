@@ -50,7 +50,7 @@
 <script>
   const grid = document.getElementById("grid");
   const twoWeeks = 14 * 24 * 3600 * 1000;
-  [...ARCADE_GAMES].reverse().forEach(g => {
+  ARCADE_GAMES.filter(g => !g.hidden).reverse().forEach(g => {
     const a = document.createElement("a");
     a.className = "tile";
     a.href = "play/" + g.file;
@@ -62,6 +62,20 @@
     a.querySelector(".name").textContent = g.name;
     grid.appendChild(a);
   });
+
+  // Grown-ups' secret: hold the title for 1.5 seconds to open the hidden games.
+  const title = document.querySelector("h1");
+  let holdTimer = null;
+  title.style.touchAction = "none";
+  title.addEventListener("contextmenu", e => e.preventDefault());
+  title.addEventListener("pointerdown", () => {
+    holdTimer = setTimeout(() => {
+      const secret = ARCADE_GAMES.find(g => g.hidden);
+      if (secret) location.href = "play/" + secret.file;
+    }, 1500);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
+    title.addEventListener(ev, () => clearTimeout(holdTimer)));
 
   const status = document.getElementById("status");
   if ("serviceWorker" in navigator) {

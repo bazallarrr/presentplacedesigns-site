@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Dart Face</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;}
+  body{font-family:system-ui,"Segoe UI",Roboto,sans-serif;background:#1B1410;color:#fff;}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;}
+  .hud{
+    position:fixed;z-index:10;left:0;right:0;top:0;pointer-events:none;
+    padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 0 calc(12px + env(safe-area-inset-left,0px));
+    display:flex;align-items:center;gap:8px;
+  }
+  .home{
+    pointer-events:auto;flex:none;width:60px;height:60px;border-radius:50%;background:#fff;font-size:30px;
+    box-shadow:0 4px 0 rgba(0,0,0,.4);text-decoration:none;display:flex;align-items:center;justify-content:center;
+  }
+  .pill{background:rgba(255,255,255,.93);color:#3E2723;font-size:20px;font-weight:800;padding:6px 12px;border-radius:24px;
+    box-shadow:0 4px 0 rgba(0,0,0,.4);white-space:nowrap;}
+  .pill.on{background:#FFC107;}
+  .spacer{flex:1;}
+  .panel{
+    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:rgba(20,12,8,.82);z-index:20;text-align:center;padding:84px 20px 20px;overflow-y:auto;
+  }
+  .panel > :first-child{margin-top:auto;} .panel > :last-child{margin-bottom:auto;}
+  .panel h1{font-size:clamp(38px,9vw,64px);margin:0;line-height:1.1;}
+  .panel p{font-size:22px;margin:0;line-height:1.4;max-width:560px;}
+  .big{font:inherit;font-size:28px;font-weight:800;color:#fff;background:#D32F2F;border:none;
+    padding:14px 36px;border-radius:40px;box-shadow:0 7px 0 #7F0000;cursor:pointer;min-height:64px;}
+  .big:active{transform:translateY(5px);box-shadow:0 2px 0 #7F0000;}
+  .big.green{background:#2E7D32;box-shadow:0 7px 0 #1B5E20;}
+  .small{font:inherit;font-size:20px;font-weight:800;color:#3E2723;background:#fff;border:none;padding:12px 18px;
+    border-radius:26px;box-shadow:0 5px 0 rgba(0,0,0,.4);min-height:56px;}
+  .small:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.4);}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+  .hidden{display:none !important;}
+  .sheet{
+    position:fixed;z-index:15;left:0;right:0;bottom:0;background:rgba(20,12,8,.9);
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;align-items:center;
+    border-radius:24px 24px 0 0;
+  }
+  .sheet h2{margin:0;font-size:24px;}
+  .sheet label{display:flex;align-items:center;gap:10px;font-size:18px;width:100%;max-width:520px;}
+  .sheet input[type=range]{flex:1;height:40px;accent-color:#FFC107;}
+  .tip{font-size:16px;opacity:.8;}
+  .scores{font-size:26px;line-height:1.6;}
+  .rotate{position:fixed;inset:0;z-index:40;background:#1B1410;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;font-size:24px;text-align:center;padding:20px;}
+  @media (orientation:landscape) and (max-height:599px){ .rotate{display:flex;} }
+</style>
+</head>
+<body>
+<div class="hud">
+  <a class="home" href="../index.html" aria-label="Back to arcade">🏠</a>
+  <div class="pill" id="round">Round 1/10</div>
+  <div class="spacer"></div>
+  <div class="pill on" id="p1">P1 0</div>
+  <div class="pill hidden" id="p2">P2 0</div>
+</div>
+<canvas id="c"></canvas>
+
+<div class="panel" id="start">
+  <h1>🎯 Dart Face</h1>
+  <p>Swipe up to throw. Angle aims, speed sets the height. Put a face on the board first.</p>
+  <div class="row">
+    <button class="big" id="one">1 Player</button>
+    <button class="big" id="two">2 Players</button>
+  </div>
+  <p class="tip">10 rounds · 3 darts each · photos stay on this device</p>
+  <p class="tip" id="best"></p>
+</div>
+
+<div class="sheet hidden" id="setup">
+  <h2 id="setupTitle">Player 1: pick a face</h2>
+  <div class="row">
+    <button class="small" id="pick">📷 Photo</button>
+    <button class="small" id="noface">🙂 No face</button>
+    <button class="big green" id="ready">Ready</button>
+  </div>
+  <label>Size <input type="range" id="size" min="40" max="260" value="110"></label>
+  <label>See-through <input type="range" id="alpha" min="10" max="95" value="55"></label>
+  <div class="tip">Drag the face to move it · pinch to resize</div>
+  <input type="file" id="file" accept="image/*" class="hidden">
+</div>
+
+<div class="panel hidden" id="pass">
+  <h1 id="passTitle">Player 2</h1>
+  <p id="passText">Your throw.</p>
+  <button class="big" id="passGo">Throw!</button>
+</div>
+
+<div class="panel hidden" id="over">
+  <h1 id="overTitle">🏆 Finished</h1>
+  <div class="scores" id="overScores"></div>
+  <div class="row">
+    <button class="big" id="again">Play again</button>
+    <button class="small" id="faces">Change faces</button>
+  </div>
+</div>
+
+<div class="rotate"><div style="font-size:64px">📱↕️</div>Turn your phone upright to throw.</div>
+
+<script>
+"use strict";
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+let W = 0, H = 0, DPR = 1, R = 100, CX = 0, CY = 0, ZONE = 0;
+
+// ---------- board geometry (official proportions, double ring outer = R) ----------
+const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const RB = { bull: 6.35/170, outer: 15.9/170, tIn: 99/170, tOut: 107/170, dIn: 162/170 };
+function scoreAt(x, y) {
+  const dx = x - CX, dy = y - CY, r = Math.hypot(dx, dy) / R;
+  if (r <= RB.bull) return { pts: 50, label: "BULL!" };
+  if (r <= RB.outer) return { pts: 25, label: "25" };
+  if (r > 1) return { pts: 0, label: "Miss" };
+  let a = Math.atan2(dx, -dy) * 180 / Math.PI; if (a < 0) a += 360;
+  const n = ORDER[Math.floor(((a + 9) % 360) / 18)];
+  if (r >= RB.tIn && r <= RB.tOut) return { pts: n * 3, label: "T" + n };
+  if (r >= RB.dIn) return { pts: n * 2, label: "D" + n };
+  return { pts: n, label: String(n) };
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const hud = 84, avail = H - hud;
+  R = Math.max(60, Math.min(W * 0.40, avail * 0.30));
+  CX = W / 2; CY = hud + R * 1.22 + 8;
+  ZONE = CY + R * 1.3;
+}
+addEventListener("resize", resize); resize();
+
+// ---------- sound ----------
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
+function tone(f, d, type, vol, slide) {
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(vol || .2, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
+}
+function whoosh() {
+  if (!AC) return; const t = AC.currentTime, n = AC.sampleRate * .25, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = b; f.type = "bandpass"; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(2500, t + .25);
+  g.gain.value = .25; s.connect(f).connect(g).connect(AC.destination); s.start(t);
+}
+const thunk = () => { tone(140, .12, "triangle", .5, 60); tone(900, .03, "square", .05); };
+const ding = big => { [660, 880, big ? 1320 : 1100].forEach((f, i) => setTimeout(() => tone(f, .18, "sine", .15), i * 70)); };
+
+// ---------- saved state (faces stay on this device) ----------
+let save = { faces: [null, null], best: 0 };
+try { const s = JSON.parse(localStorage.getItem("dartFace") || "null"); if (s) save = Object.assign(save, s); } catch (e) {}
+function store() { try { localStorage.setItem("dartFace", JSON.stringify(save)); } catch (e) {} }
+const faceImgs = [null, null];
+function loadFaceImg(i) {
+  const f = save.faces[i]; faceImgs[i] = null;
+  if (f && f.src) { const im = new Image(); im.onload = () => faceImgs[i] = im; im.src = f.src; }
+}
+loadFaceImg(0); loadFaceImg(1);
+function face(i) { if (!save.faces[i]) save.faces[i] = { src: null, ox: 0, oy: 0, s: 1.1, a: .55 }; return save.faces[i]; }
+
+// ---------- game state ----------
+const ROUNDS = 10;
+let mode = "menu";            // menu | setup | play | pass | over
+let players = 1, cur = 0, round = 1, dartsLeft = 3;
+let scores = [0, 0], turnPts = 0;
+let stuck = [];               // darts in the board this turn
+let flying = null;            // dart in the air
+let hand = null;              // dart being swiped
+let pops = [];                // floating score text
+let squish = { t: -9, x: 0, y: 0 };
+let lastPower = null;         // for the power meter
+let setupFor = 0;
+const COLS = ["#E53935", "#1E88E5"];
+
+function hud() {
+  $("round").textContent = "Round " + Math.min(round, ROUNDS) + "/" + ROUNDS;
+  $("p1").textContent = (players > 1 ? "P1 " : "") + scores[0];
+  $("p2").textContent = "P2 " + scores[1];
+  $("p2").classList.toggle("hidden", players < 2);
+  $("p1").classList.toggle("on", cur === 0); $("p2").classList.toggle("on", cur === 1);
+}
+function show(id) { ["start", "pass", "over"].forEach(p => $(p).classList.toggle("hidden", p !== id)); $("setup").classList.toggle("hidden", id !== "setup"); }
+
+function bestText() { $("best").textContent = save.best ? "Best: " + save.best : ""; }
+bestText();
+
+// ---------- menu / setup ----------
+$("one").onclick = () => { audio(); players = 1; beginSetup(0); };
+$("two").onclick = () => { audio(); players = 2; beginSetup(0); };
+function beginSetup(i) {
+  setupFor = i; cur = i; mode = "setup"; stuck = []; show("setup");
+  $("setupTitle").textContent = (players > 1 ? "Player " + (i + 1) + ": " : "") + "pick a face to throw at";
+  const f = face(i); $("size").value = Math.round(f.s * 100); $("alpha").value = Math.round(f.a * 100); hud();
+}
+$("size").oninput = e => { face(setupFor).s = e.target.value / 100; };
+$("alpha").oninput = e => { face(setupFor).a = e.target.value / 100; };
+$("pick").onclick = () => $("file").click();
+$("noface").onclick = () => { const f = face(setupFor); f.src = null; faceImgs[setupFor] = null; store(); };
+$("file").onchange = e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const m = 480, k = Math.min(1, m / Math.max(im.width, im.height));
+    const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const f = face(setupFor); f.src = c.toDataURL("image/jpeg", .85); f.ox = 0; f.oy = 0;
+    store(); loadFaceImg(setupFor);
+  };
+  im.src = url;
+};
+$("ready").onclick = () => {
+  store();
+  if (players > 1 && setupFor === 0) { beginSetup(1); return; }
+  startGame();
+};
+function startGame() {
+  scores = [0, 0]; round = 1; cur = 0; dartsLeft = 3; turnPts = 0; stuck = []; pops = []; lastPower = null;
+  mode = "play"; show(null); hud();
+}
+$("again").onclick = () => { audio(); startGame(); };
+$("faces").onclick = () => { audio(); beginSetup(0); };
+$("passGo").onclick = () => { audio(); mode = "play"; show(null); };
+
+// ---------- end of turn ----------
+function endTurn() {
+  setTimeout(() => {
+    stuck = []; dartsLeft = 3; turnPts = 0;
+    if (players > 1 && cur === 0) { cur = 1; }
+    else { cur = 0; round++; }
+    hud();
+    if (round > ROUNDS) return finish();
+    if (players > 1) {
+      mode = "pass"; $("passTitle").textContent = "Player " + (cur + 1);
+      $("passText").textContent = "Round " + round + " · your throw."; show("pass");
+    }
+  }, 1100);
+}
+function finish() {
+  mode = "over"; show("over");
+  let html;
+  if (players === 1) {
+    const isBest = scores[0] > save.best; if (isBest) { save.best = scores[0]; store(); }
+    $("overTitle").textContent = isBest ? "🏆 New best!" : "🎯 Finished";
+    html = "Score: <b>" + scores[0] + "</b><br>Best: " + save.best;
+  } else {
+    $("overTitle").textContent = scores[0] === scores[1] ? "🤝 A draw!" : "🏆 Player " + (scores[0] > scores[1] ? 1 : 2) + " wins!";
+    html = "P1: <b>" + scores[0] + "</b><br>P2: <b>" + scores[1] + "</b>";
+  }
+  $("overScores").innerHTML = html; bestText(); ding(true);
+}
+
+// ---------- input ----------
+const ptrs = new Map(); let pinch0 = null, drag0 = null;
+cv.addEventListener("pointerdown", e => {
+  audio(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (mode === "setup") {
+    const f = face(setupFor);
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), s: f.s }; drag0 = null; }
+    else drag0 = { x: e.clientX, y: e.clientY, ox: f.ox, oy: f.oy };
+    return;
+  }
+  if (mode !== "play" || flying || hand || dartsLeft <= 0) return;
+  if (e.clientY < ZONE) return;
+  hand = { id: e.pointerId, x: e.clientX, y: e.clientY, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+});
+cv.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (mode === "setup") {
+    const f = face(setupFor);
+    if (pinch0 && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      f.s = Math.max(.4, Math.min(2.6, pinch0.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch0.d)); $("size").value = Math.round(f.s * 100);
+    } else if (drag0) { f.ox = drag0.ox + (e.clientX - drag0.x) / R; f.oy = drag0.oy + (e.clientY - drag0.y) / R; }
+    return;
+  }
+  if (hand && hand.id === e.pointerId) {
+    hand.x = e.clientX; hand.y = e.clientY; hand.pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (hand.pts.length > 40) hand.pts.shift();
+  }
+});
+function up(e) {
+  ptrs.delete(e.pointerId);
+  if (mode === "setup") { if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) { drag0 = null; store(); } return; }
+  if (!hand || hand.id !== e.pointerId) return;
+  const now = performance.now(); hand.pts.push({ x: e.clientX, y: e.clientY, t: now });
+  throwDart(hand, now); hand = null;
+}
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); hand = null; pinch0 = drag0 = null; });
+
+// ---------- the throw ----------
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function idealSpeed() { return 1.0 + 0.0015 * H; }   // px per ms: ~2.4 on a phone, ~2.9 on a tablet
+function throwDart(h, now) {
+  const pts = h.pts, last = pts[pts.length - 1];
+  let first = pts[0];
+  for (let i = pts.length - 1; i >= 0; i--) { if (now - pts[i].t > 90) break; first = pts[i]; }
+  const dt = Math.max(16, last.t - first.t), vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt;
+  const travel = Math.hypot(last.x - pts[0].x, last.y - pts[0].y);
+  if (vy > -0.35 || travel < 40) return;          // not a throw, dart stays in hand
+  const speed = -vy, ideal = idealSpeed(), err = speed / ideal - 1;
+  // angle of the swipe aims left/right; speed sets height (soft drops low, hard flies high)
+  const lx = last.x + (vx / speed) * (last.y - CY) + gauss() * R * (0.025 + Math.abs(err) * 0.06);
+  const ly = CY - err * R * 2.6 + gauss() * R * 0.025;
+  lastPower = err;
+  flying = { x0: last.x, y0: last.y - R * .55, x1: lx, y1: ly, t0: now, dur: 380 };
+  dartsLeft--; whoosh();
+}
+function land(d) {
+  const s = scoreAt(d.x1, d.y1);
+  const offscreen = d.y1 < -20 || d.y1 > H || d.x1 < -20 || d.x1 > W + 20;
+  if (!offscreen) stuck.push({ x: d.x1, y: d.y1, c: COLS[cur] });
+  scores[cur] += s.pts; turnPts += s.pts; hud();
+  if (s.pts) { thunk(); squish = { t: performance.now(), x: d.x1, y: d.y1 }; if (s.pts >= 40 || s.label === "BULL!") ding(s.pts >= 50); }
+  else tone(220, .2, "sine", .12, 110);
+  pops.push({ x: Math.max(60, Math.min(W - 60, d.x1)), y: Math.max(110, Math.min(H - 40, d.y1)), text: s.pts ? s.label + (s.label.match(/^[TD]/) ? " · " + s.pts : "") : "Miss", t: performance.now(), big: s.pts >= 50 || s.label[0] === "T" });
+  if (dartsLeft <= 0) {
+    if (turnPts === 180) pops.push({ x: CX, y: CY, text: "ONE HUNDRED AND EIGHTY!", t: performance.now() + 300, big: true });
+    else pops.push({ x: CX, y: ZONE + 30, text: "Turn: " + turnPts, t: performance.now() + 300, big: false });
+    endTurn();
+  }
+}
+
+// ---------- drawing ----------
+function drawBoard() {
+  // cabinet + black surround
+  ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(CX, CY, R * 1.22, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#5D4037"; ctx.lineWidth = R * .05; ctx.stroke();
+  const seg = (r0, r1, i, col) => {
+    const a0 = (-90 - 9 + i * 18) * Math.PI / 180, a1 = a0 + Math.PI / 10;
+    ctx.beginPath(); ctx.arc(CX, CY, R * r1, a0, a1); ctx.arc(CX, CY, R * r0, a1, a0, true); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill();
+  };
+  for (let i = 0; i < 20; i++) {
+    const dark = i % 2 === 0;
+    seg(RB.outer, RB.tIn, i, dark ? "#1A1A1A" : "#F3E5C4");
+    seg(RB.tIn, RB.tOut, i, dark ? "#C62828" : "#2E7D32");
+    seg(RB.tOut, RB.dIn, i, dark ? "#1A1A1A" : "#F3E5C4");
+    seg(RB.dIn, 1, i, dark ? "#C62828" : "#2E7D32");
+  }
+  ctx.fillStyle = "#2E7D32"; ctx.beginPath(); ctx.arc(CX, CY, R * RB.outer, 0, 7); ctx.fill();
+  ctx.fillStyle = "#C62828"; ctx.beginPath(); ctx.arc(CX, CY, R * RB.bull, 0, 7); ctx.fill();
+  // wires
+  ctx.strokeStyle = "rgba(200,200,200,.55)"; ctx.lineWidth = 1;
+  [RB.outer, RB.tIn, RB.tOut, RB.dIn, 1].forEach(r => { ctx.beginPath(); ctx.arc(CX, CY, R * r, 0, 7); ctx.stroke(); });
+  for (let i = 0; i < 20; i++) {
+    const a = (-99 + i * 18) * Math.PI / 180;
+    ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * R * RB.outer, CY + Math.sin(a) * R * RB.outer);
+    ctx.lineTo(CX + Math.cos(a) * R, CY + Math.sin(a) * R); ctx.stroke();
+  }
+  // numbers
+  ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(R * .12) + "px system-ui,sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ORDER.forEach((n, i) => { const a = (-90 + i * 18) * Math.PI / 180; ctx.fillText(n, CX + Math.cos(a) * R * 1.11, CY + Math.sin(a) * R * 1.11); });
+}
+
+function drawFace(now) {
+  const i = cur, f = save.faces[i] || { ox: 0, oy: 0, s: 1.1, a: .55 }, im = faceImgs[i];
+  let sx = 1, sy = 1;
+  const st = (now - squish.t) / 1000;
+  if (st < .6) { const k = Math.exp(-st * 7) * Math.sin(st * 40) * .09; sx = 1 + k; sy = 1 - k; }
+  ctx.save();
+  ctx.beginPath(); ctx.arc(CX, CY, R * 1.22, 0, 7); ctx.clip();
+  const fx = CX + f.ox * R, fy = CY + f.oy * R, rad = R * f.s;
+  ctx.translate(fx, fy); ctx.scale(sx, sy);
+  ctx.globalAlpha = f.a;
+  if (im) {
+    ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.clip();
+    const k = Math.max(2 * rad / im.width, 2 * rad / im.height);
+    ctx.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k);
+  } else {
+    // simple cartoon face when no photo is chosen
+    ctx.fillStyle = "#FFCC80"; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3E2723";
+    const hurt = st < .6;
+    if (hurt) { ctx.lineWidth = rad * .06; ctx.strokeStyle = "#3E2723";
+      [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(s * rad * .45, -rad * .32); ctx.lineTo(s * rad * .25, -rad * .18); ctx.moveTo(s * rad * .25, -rad * .32); ctx.lineTo(s * rad * .45, -rad * .18); ctx.stroke(); });
+    } else [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(s * rad * .35, -rad * .25, rad * .09, 0, 7); ctx.fill(); });
+    ctx.beginPath(); ctx.lineWidth = rad * .07; ctx.strokeStyle = "#3E2723";
+    if (hurt) { ctx.arc(0, rad * .42, rad * .2, Math.PI * 1.1, Math.PI * 1.9); } else ctx.arc(0, rad * .15, rad * .38, .2 * Math.PI, .8 * Math.PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (mode === "setup") {
+    ctx.save(); ctx.setLineDash([8, 8]); ctx.strokeStyle = "#FFC107"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, rad, 0, 7); ctx.stroke(); ctx.restore();
+  }
+}
+
+function drawDart(x, y, len, ang, col, alpha) {
+  // tip at (x,y), body pointing along ang (radians, 0 = down the screen)
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha == null ? 1 : alpha;
+  ctx.fillStyle = "#B0BEC5"; ctx.fillRect(-len * .018, 0, len * .036, len * .22);          // point
+  ctx.fillStyle = "#455A64"; ctx.fillRect(-len * .05, len * .2, len * .1, len * .38);        // barrel
+  ctx.fillStyle = "#90A4AE"; for (let i = 0; i < 5; i++) ctx.fillRect(-len * .05, len * (.24 + i * .07), len * .1, len * .02);
+  ctx.fillStyle = "#263238"; ctx.fillRect(-len * .02, len * .58, len * .04, len * .2);       // shaft
+  ctx.fillStyle = col;                                                                     // flights
+  ctx.beginPath(); ctx.moveTo(0, len * .72); ctx.lineTo(-len * .17, len * 1.0); ctx.lineTo(0, len * .94); ctx.lineTo(len * .17, len * 1.0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawZone() {
+  ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.fillRect(0, ZONE, W, H - ZONE);
+  ctx.strokeStyle = "rgba(255,193,7,.6)"; ctx.lineWidth = 3; ctx.setLineDash([12, 10]);
+  ctx.beginPath(); ctx.moveTo(0, ZONE); ctx.lineTo(W, ZONE); ctx.stroke(); ctx.setLineDash([]);
+  if (mode !== "play") return;
+  // darts left
+  for (let i = 0; i < dartsLeft; i++) drawDart(W - 30 - i * 26, H - 120, 70, 0, COLS[cur]);
+  if (!hand && !flying && dartsLeft > 0) {
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = "bold 22px system-ui,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("⬆️ Swipe up to throw", CX, ZONE + 34);
+    drawDart(CX, Math.max(ZONE + 54, H - 40 - R * .7), R * .7, 0, COLS[cur], .9);
+  }
+  // power meter: green band is the sweet spot, white tick is your last throw
+  const mx = 24, mTop = ZONE + 16, mH = Math.max(60, H - ZONE - 40);
+  ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fillRect(mx - 8, mTop, 16, mH);
+  const toY = e => mTop + mH / 2 - Math.max(-1, Math.min(1, e / 0.5)) * mH / 2;
+  ctx.fillStyle = "rgba(76,175,80,.8)"; ctx.fillRect(mx - 8, toY(0.06), 16, toY(-0.06) - toY(0.06));
+  if (lastPower != null) { ctx.fillStyle = "#fff"; ctx.fillRect(mx - 14, toY(lastPower) - 2, 28, 4); }
+  ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = "14px system-ui,sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("hard", mx + 14, mTop + 10); ctx.fillText("soft", mx + 14, mTop + mH - 4);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  ctx.fillStyle = "#2B1D14"; ctx.fillRect(0, 0, W, H);
+  // wall boards
+  ctx.fillStyle = "rgba(0,0,0,.18)"; for (let x = 0; x < W; x += 70) ctx.fillRect(x, 0, 3, ZONE);
+  drawBoard();
+  drawFace(now);
+  stuck.forEach(d => drawDart(d.x, d.y, R * .32, -0.35, d.c));
+  drawZone();
+  if (hand) drawDart(hand.x, hand.y - R * .55, R * .7, 0, COLS[cur]);
+  if (flying) {
+    const t = Math.min(1, (now - flying.t0) / flying.dur), e = 1 - (1 - t) * (1 - t);
+    const x = flying.x0 + (flying.x1 - flying.x0) * e, y = flying.y0 + (flying.y1 - flying.y0) * e - Math.sin(Math.PI * t) * R * .35;
+    const len = R * (.7 - .38 * e);
+    const ang = Math.atan2(flying.x1 - flying.x0, flying.y0 - flying.y1) * (1 - e) - 0.35 * e;
+    drawDart(x, y, len, ang, COLS[cur]);
+    if (t >= 1) { const d = flying; flying = null; land(d); }
+  }
+  pops = pops.filter(p => now - p.t < 1300);
+  pops.forEach(p => {
+    const k = (now - p.t) / 1300; if (k < 0) return;
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = p.big ? "#FFC107" : "#fff";
+    ctx.font = "900 " + (p.big ? 34 : 26) + "px system-ui,sans-serif"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 5;
+    ctx.strokeText(p.text, p.x, p.y - 30 - k * 40); ctx.fillText(p.text, p.x, p.y - 30 - k * 40);
+    ctx.globalAlpha = 1;
+  });
+}
+hud(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

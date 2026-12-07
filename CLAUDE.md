@@ -52,6 +52,8 @@ Follow `games/play/bubble-pop.html` as the reference pattern. Hard rules:
 - Commit on the session's working branch and push. Open a pull request into `main` titled
   `New game: <name>`. Once the parent merges it, GitHub Pages updates. Next time the arcade is opened
   online, the game appears and is saved for offline play.
+- Grown-up (not for kids) games: add `hidden: true` to the `list.js` entry. They're left off the menu
+  but still saved offline and opened by holding the arcade title for 1.5 seconds (e.g. Dart Face).
 - Changes to an existing game: same steps (edit the file, bump `ARCADE_VERSION`, test, PR).
 
 ### 7. Rebuild the tablet app (Amazon Fire / Amazon Kids)

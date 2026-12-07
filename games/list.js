@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 4;
+self.ARCADE_VERSION = 5;
 
 self.ARCADE_GAMES = [
   {
@@ -35,5 +35,15 @@ self.ARCADE_GAMES = [
     colour: "#E84A72",
     by: "Made by my daughter",
     added: "2026-11-29"
+  },
+  {
+    // grown-ups only: hidden from the menu. Long-press the arcade title to open it.
+    file: "dart-face.html",
+    name: "Dart Face",
+    emoji: "🎯",
+    colour: "#5D4037",
+    by: "Grown-ups",
+    added: "2026-12-07",
+    hidden: true
   }
 ];
