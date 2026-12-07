@@ -7,6 +7,7 @@
 # Usage:  android/build.sh
 #   FACES_DIR=/path/to/faces  -> bake icon-*.png family faces into the games (this APK only,
 #                                never into the repo/website)
+#   KIDS_ONLY=1               -> leave out the hidden grown-up games (for the kids' Fire tablet)
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
 set -euo pipefail
@@ -33,6 +34,20 @@ cp "$ROOT/games/icon-512.png" "$OUT/res/drawable/icon.png"
 mkdir -p "$OUT/assets/games"
 cp -r "$ROOT/games/." "$OUT/assets/games/"
 rm -f "$OUT/assets/games/IDEAS.md"
+
+# kids' tablet build: drop the hidden grown-up games entirely (not just hidden from the menu)
+if [ -n "${KIDS_ONLY:-}" ]; then
+  python3 - "$OUT/assets/games" <<'PYEOF'
+import sys, re, os
+d = sys.argv[1]; p = d + '/list.js'; src = open(p).read()
+for b in re.findall(r',?\n  \{[^{}]*?\}', src):
+    if 'hidden: true' in b:
+        f = re.search(r'file: "([^"]+)"', b).group(1)
+        os.remove(d + '/play/' + f); src = src.replace(b, '')
+        print('kids build: left out ' + f)
+open(p, 'w').write(src)
+PYEOF
+fi
 
 # optional: family faces for games that use them (Space Kitty ammo, Cake Castle heroes/bosses). APK only.
 if [ -n "${FACES_DIR:-}" ]; then
