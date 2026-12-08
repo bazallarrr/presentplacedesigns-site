@@ -28,7 +28,7 @@ PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
   GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
   PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}; ORIENT=portrait
-  VERSION=1; CODE=$((100 + APP_BUILD))
+  # same version numbering as the arcade, so each rebuild installs as an update
 fi
 sed -e "s/package=\"[^\"]*\"/package=\"$PKG\"/" \
     -e "s/android:name=\".MainActivity\"/android:name=\"com.presentplacedesigns.arcade.MainActivity\"/" \

@@ -12,67 +12,87 @@
   canvas{display:block;position:fixed;inset:0;width:100%;height:100%;}
   .hud{
     position:fixed;z-index:10;left:0;right:0;top:0;pointer-events:none;
-    padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 0 calc(12px + env(safe-area-inset-left,0px));
-    display:flex;align-items:center;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) 0 calc(10px + env(safe-area-inset-left,0px));
+    display:flex;align-items:flex-start;gap:8px;
   }
-  .home{
-    pointer-events:auto;flex:none;width:60px;height:60px;border-radius:50%;background:#fff;font-size:30px;
-    box-shadow:0 4px 0 rgba(0,0,0,.4);text-decoration:none;display:flex;align-items:center;justify-content:center;
+  .home,.menuBtn{
+    pointer-events:auto;flex:none;width:56px;height:56px;border-radius:50%;background:#fff;font-size:28px;border:none;
+    box-shadow:0 4px 0 rgba(0,0,0,.4);text-decoration:none;display:flex;align-items:center;justify-content:center;color:#3E2723;
   }
-  .pill{background:rgba(255,255,255,.93);color:#3E2723;font-size:20px;font-weight:800;padding:6px 12px;border-radius:24px;
-    box-shadow:0 4px 0 rgba(0,0,0,.4);white-space:nowrap;}
+  .pills{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:56px;align-items:center;}
+  .pill{background:rgba(255,255,255,.93);color:#3E2723;font-size:18px;font-weight:800;padding:5px 10px;border-radius:22px;
+    box-shadow:0 3px 0 rgba(0,0,0,.4);white-space:nowrap;border:3px solid transparent;}
   .pill.on{background:#FFC107;}
-  .spacer{flex:1;}
+  .pill.out{opacity:.4;text-decoration:line-through;}
   .panel{
-    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-    background:rgba(20,12,8,.82);z-index:20;text-align:center;padding:84px 20px 20px;overflow-y:auto;
+    position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:rgba(20,12,8,.86);z-index:20;text-align:center;padding:84px 16px 20px;overflow-y:auto;
   }
   .panel > :first-child{margin-top:auto;} .panel > :last-child{margin-bottom:auto;}
-  .panel h1{font-size:clamp(38px,9vw,64px);margin:0;line-height:1.1;}
-  .panel p{font-size:22px;margin:0;line-height:1.4;max-width:560px;}
-  .big{font:inherit;font-size:28px;font-weight:800;color:#fff;background:#D32F2F;border:none;
-    padding:14px 36px;border-radius:40px;box-shadow:0 7px 0 #7F0000;cursor:pointer;min-height:64px;}
+  .panel h1{font-size:clamp(36px,9vw,60px);margin:0;line-height:1.1;}
+  .panel p{font-size:20px;margin:0;line-height:1.4;max-width:560px;}
+  .big{font:inherit;font-size:26px;font-weight:800;color:#fff;background:#D32F2F;border:none;
+    padding:14px 34px;border-radius:40px;box-shadow:0 7px 0 #7F0000;cursor:pointer;min-height:64px;}
   .big:active{transform:translateY(5px);box-shadow:0 2px 0 #7F0000;}
   .big.green{background:#2E7D32;box-shadow:0 7px 0 #1B5E20;}
-  .small{font:inherit;font-size:20px;font-weight:800;color:#3E2723;background:#fff;border:none;padding:12px 18px;
+  .small{font:inherit;font-size:19px;font-weight:800;color:#3E2723;background:#fff;border:none;padding:12px 16px;
     border-radius:26px;box-shadow:0 5px 0 rgba(0,0,0,.4);min-height:56px;}
   .small:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.4);}
-  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+  .small.sel{background:#FFC107;}
+  .small:disabled{opacity:.35;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:100%;max-width:640px;}
+  .modes .small{min-height:64px;}
   .hidden{display:none !important;}
   .sheet{
-    position:fixed;z-index:15;left:0;right:0;bottom:0;background:rgba(20,12,8,.9);
+    position:fixed;z-index:15;left:0;right:0;bottom:0;background:rgba(20,12,8,.92);
     padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;align-items:center;
     border-radius:24px 24px 0 0;
   }
   .sheet h2{margin:0;font-size:24px;}
   .sheet label{display:flex;align-items:center;gap:10px;font-size:18px;width:100%;max-width:520px;}
   .sheet input[type=range]{flex:1;height:40px;accent-color:#FFC107;}
-  .tip{font-size:16px;opacity:.8;}
-  .scores{font-size:26px;line-height:1.6;}
+  .tip{font-size:16px !important;opacity:.8;}
+  .scores{font-size:24px;line-height:1.5;}
+  table.rec{border-collapse:collapse;font-size:18px;margin:0 auto;}
+  table.rec td{padding:3px 10px;text-align:left;}
+  table.rec td.n{text-align:right;font-weight:800;color:#FFC107;}
+  .recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;width:100%;max-width:760px;}
+  .recs > div{background:rgba(255,255,255,.08);border-radius:16px;padding:10px;}
+  .recs h3{margin:0 0 6px;font-size:20px;}
   .rotate{position:fixed;inset:0;z-index:40;background:#1B1410;display:none;align-items:center;justify-content:center;
     flex-direction:column;gap:14px;font-size:24px;text-align:center;padding:20px;}
   @media (orientation:landscape) and (max-height:599px){ .rotate{display:flex;} }
 </style>
 </head>
 <body>
-<div class="hud">
+<div class="hud" id="hud">
   <a class="home" href="../index.html" aria-label="Back to arcade">🏠</a>
-  <div class="pill" id="round">Round 1/10</div>
-  <div class="spacer"></div>
-  <div class="pill on" id="p1">P1 0</div>
-  <div class="pill hidden" id="p2">P2 0</div>
+  <div class="pills" id="pills"></div>
+  <button class="menuBtn hidden" id="quitBtn" aria-label="Menu">☰</button>
 </div>
 <canvas id="c"></canvas>
 
 <div class="panel" id="start">
   <h1>🎯 Dart Face</h1>
-  <p>Swipe up to throw. Angle aims, speed sets the height. Put a face on the board first.</p>
+  <p>Swipe up to throw. The angle aims, the speed sets the height.</p>
+  <div class="modes" id="modes"></div>
+  <p id="modeInfo" style="min-height:56px"></p>
+  <div class="row" id="nplayers"></div>
   <div class="row">
-    <button class="big" id="one">1 Player</button>
-    <button class="big" id="two">2 Players</button>
+    <button class="big" id="go">Next</button>
+    <button class="small" id="recBtn">🏆 Records</button>
   </div>
-  <p class="tip">10 rounds · 3 darts each · photos stay on this device</p>
-  <p class="tip" id="best"></p>
+  <p class="tip">Photos and records stay on this device</p>
+</div>
+
+<div class="panel hidden" id="records">
+  <h1>🏆 Records</h1>
+  <div class="recs" id="recList"></div>
+  <div class="row">
+    <button class="big" id="recBack">Back</button>
+    <button class="small" id="recReset">Reset records</button>
+  </div>
 </div>
 
 <div class="sheet hidden" id="setup">
@@ -91,7 +111,16 @@
 <div class="panel hidden" id="pass">
   <h1 id="passTitle">Player 2</h1>
   <p id="passText">Your throw.</p>
+  <div id="passExtra"></div>
   <button class="big" id="passGo">Throw!</button>
+</div>
+
+<div class="panel hidden" id="quit">
+  <h1>Quit this game?</h1>
+  <div class="row">
+    <button class="big" id="quitYes">Quit</button>
+    <button class="small" id="quitNo">Keep playing</button>
+  </div>
 </div>
 
 <div class="panel hidden" id="over">
@@ -100,7 +129,7 @@
   <div class="row">
     <button class="big" id="again">Play again</button>
     <button class="small" id="faces">Change faces</button>
-    <button class="small" id="menu">Players</button>
+    <button class="small" id="menu">Menu</button>
   </div>
 </div>
 
@@ -115,16 +144,17 @@ let W = 0, H = 0, DPR = 1, R = 100, CX = 0, CY = 0, ZONE = 0;
 // ---------- board geometry (official proportions, double ring outer = R) ----------
 const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const RB = { bull: 6.35/170, outer: 15.9/170, tIn: 99/170, tOut: 107/170, dIn: 162/170 };
+// n = number hit (25 / 50 for the bulls), m = 1 single, 2 double, 3 treble
 function scoreAt(x, y) {
   const dx = x - CX, dy = y - CY, r = Math.hypot(dx, dy) / R;
-  if (r <= RB.bull) return { pts: 50, label: "BULL!" };
-  if (r <= RB.outer) return { pts: 25, label: "25" };
-  if (r > 1) return { pts: 0, label: "Miss" };
+  if (r <= RB.bull) return { pts: 50, n: 50, m: 1, dbl: true, label: "BULL!" };
+  if (r <= RB.outer) return { pts: 25, n: 25, m: 1, label: "25" };
+  if (r > 1) return { pts: 0, n: 0, m: 0, label: "Miss" };
   let a = Math.atan2(dx, -dy) * 180 / Math.PI; if (a < 0) a += 360;
   const n = ORDER[Math.floor(((a + 9) % 360) / 18)];
-  if (r >= RB.tIn && r <= RB.tOut) return { pts: n * 3, label: "T" + n };
-  if (r >= RB.dIn) return { pts: n * 2, label: "D" + n };
-  return { pts: n, label: String(n) };
+  if (r >= RB.tIn && r <= RB.tOut) return { pts: n * 3, n, m: 3, label: "T" + n };
+  if (r >= RB.dIn) return { pts: n * 2, n, m: 2, dbl: true, label: "D" + n };
+  return { pts: n, n, m: 1, label: String(n) };
 }
 
 function resize() {
@@ -132,77 +162,172 @@ function resize() {
   W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const hud = 84, avail = H - hud;
-  R = Math.max(60, Math.min(W * 0.40, avail * 0.30));
-  CX = W / 2; CY = hud + R * 1.22 + 8;
+  const hud = Math.max(76, $("hud").getBoundingClientRect().bottom + 8), avail = H - hud;
+  R = Math.max(60, Math.min(W * 0.40, avail * 0.29));
+  CX = W / 2; CY = hud + R * 1.22 + 4;
   ZONE = CY + R * 1.3;
 }
-addEventListener("resize", resize); resize();
+addEventListener("resize", resize);
 
 // ---------- sound ----------
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
-function tone(f, d, type, vol, slide) {
-  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+function tone(f, d, type, vol, slide, delay) {
+  if (!AC) return; const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
   o.type = type || "sine"; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
   g.gain.setValueAtTime(vol || .2, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
   o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
 }
-function whoosh() {
-  if (!AC) return; const t = AC.currentTime, n = AC.sampleRate * .25, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+function noise(d, f0, f1, vol) {
+  if (!AC) return; const t = AC.currentTime, n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = b; f.type = "bandpass"; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(2500, t + .25);
-  g.gain.value = .25; s.connect(f).connect(g).connect(AC.destination); s.start(t);
+  s.buffer = b; f.type = "bandpass"; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+  g.gain.value = vol; s.connect(f).connect(g).connect(AC.destination); s.start(t);
 }
+const whoosh = () => noise(.25, 800, 2500, .25);
 const thunk = () => { tone(140, .12, "triangle", .5, 60); tone(900, .03, "square", .05); };
-const ding = big => { [660, 880, big ? 1320 : 1100].forEach((f, i) => setTimeout(() => tone(f, .18, "sine", .15), i * 70)); };
+const ding = big => [660, 880, big ? 1320 : 1100].forEach((f, i) => tone(f, .18, "sine", .15, 0, i * .07));
+const buzz = () => tone(160, .35, "sawtooth", .12, 80);
+const SFX = {
+  pop: () => noise(.12, 3000, 600, .5),
+  squawk: () => { tone(900, .08, "square", .08, 1400); tone(1100, .1, "square", .08, 700, .09); },
+  zap: () => tone(1800, .3, "sine", .15, 300),
+  buzzoff: () => tone(220, .4, "sawtooth", .06, 440),
+  chime: () => [880, 1175, 1568, 2093].forEach((f, i) => tone(f, .2, "sine", .14, 0, i * .06)),
+  boom: () => { tone(120, .6, "sine", .5, 40); noise(.5, 400, 80, .6); }
+};
 
-// ---------- saved state (faces stay on this device) ----------
-let save = { faces: [null, null], best: 0 };
+// ---------- saved state (faces and records stay on this device) ----------
+let save = { faces: [], rec: {} };
 try { const s = JSON.parse(localStorage.getItem("dartFace") || "null"); if (s) save = Object.assign(save, s); } catch (e) {}
+const REC = save.rec;
+REC.turn = REC.turn || null;
+["rounds", "flyby", "clock", "x01"].forEach(k => REC[k] = REC[k] || []);
+if (save.best && !REC.rounds.length) REC.rounds.push({ v: save.best, who: "", d: "" });
+delete save.best;
 function store() { try { localStorage.setItem("dartFace", JSON.stringify(save)); } catch (e) {} }
-const faceImgs = [null, null];
+const faceImgs = [];
 function loadFaceImg(i) {
   const f = save.faces[i]; faceImgs[i] = null;
   if (f && f.src) { const im = new Image(); im.onload = () => faceImgs[i] = im; im.src = f.src; }
 }
-loadFaceImg(0); loadFaceImg(1);
+for (let i = 0; i < 4; i++) loadFaceImg(i);
 function face(i) { if (!save.faces[i]) save.faces[i] = { src: null, ox: 0, oy: 0, s: 1.1, a: .55 }; return save.faces[i]; }
 
-// ---------- game state ----------
-const ROUNDS = 10;
+// ---------- modes ----------
+const MODES = {
+  rounds: { name: "🎯 10 Rounds", info: "10 rounds of 3 darts. Highest score wins.", min: 1 },
+  clock:  { name: "🕐 Round the Clock", info: "Hit 1 to 20 in order, then 25, then the bull. Double jumps 2, treble jumps 3.", min: 1 },
+  flyby:  { name: "🎈 Fly-By", info: "10 rounds. Hit things flying past for bonus points. Don't hit the 💣!", min: 1 },
+  x01:    { name: "501", info: "Count down from 501 to exactly 0. Finish on a double (or the bull).", min: 1 },
+  killer: { name: "🔪 Killer", info: "Hit your own double to become a killer, then hit the others' doubles. Last one standing wins.", min: 2 }
+};
+const SEQ = [...Array(20)].map((_, i) => i + 1).concat([25, 50]);
+const ROUNDS = 10, LIVES = 3;
+const COLS = ["#E53935", "#1E88E5", "#43A047", "#FDD835"];
+const FLYERS = [
+  { k: "balloon", e: "🎈", w: 30, t: 6.0, size: .15, bonus: 25, sfx: "pop", text: "POP! +25" },
+  { k: "bird",    e: "🐦", w: 25, t: 3.6, size: .13, bonus: 50, sfx: "squawk", text: "SQUAWK! +50" },
+  { k: "ufo",     e: "🛸", w: 14, t: 2.4, size: .14, bonus: 100, sfx: "zap", text: "UFO! +100" },
+  { k: "fly",     e: "🪰", w: 10, t: 3.2, size: .075, bonus: 150, sfx: "buzzoff", text: "Got it! +150" },
+  { k: "star",    e: "⭐", w: 5,  t: 1.7, size: .1, bonus: 0, sfx: "chime", text: "⭐ ×2 next turn!" },
+  { k: "bomb",    e: "💣", w: 16, t: 4.2, size: .13, bonus: -50, sfx: "boom", text: "BOOM! −50" }
+];
+
+let gm = "rounds", nPl = 1;
 let mode = "menu";            // menu | setup | play | pass | over
-let players = 1, cur = 0, round = 1, dartsLeft = 3;
-let scores = [0, 0], turnPts = 0;
-let stuck = [];               // darts in the board this turn
-let flying = null;            // dart in the air
-let hand = null;              // dart being swiped
-let pops = [];                // floating score text
-let squish = { t: -1e9, x: 0, y: 0 };
-let lastPower = null;         // for the power meter
-let setupFor = 0;
-const COLS = ["#E53935", "#1E88E5"];
+let P = [], cur = 0, round = 1, dartsLeft = 3, turnPts = 0, turnStartRem = 0, turnDouble = false;
+let stuck = [], flying = null, hand = null, pops = [], flyers = [], nextFly = 0;
+let squish = { t: -1e9 }, lastPower = null, setupFor = 0, lastT = 0;
 
-function hud() {
-  $("round").textContent = "Round " + Math.min(round, ROUNDS) + "/" + ROUNDS;
-  $("p1").textContent = (players > 1 ? "P1 " : "") + scores[0];
-  $("p2").textContent = "P2 " + scores[1];
-  $("p2").classList.toggle("hidden", players < 2);
-  $("p1").classList.toggle("on", cur === 0); $("p2").classList.toggle("on", cur === 1);
+// ---------- start screen ----------
+function buildMenu() {
+  const m = $("modes"); m.innerHTML = "";
+  Object.keys(MODES).forEach(k => {
+    const b = document.createElement("button"); b.className = "small" + (k === gm ? " sel" : ""); b.textContent = MODES[k].name;
+    b.onclick = () => { audio(); gm = k; if (nPl < MODES[k].min) nPl = MODES[k].min; buildMenu(); };
+    m.appendChild(b);
+  });
+  $("modeInfo").textContent = MODES[gm].info;
+  const np = $("nplayers"); np.innerHTML = "";
+  for (let n = 1; n <= 4; n++) {
+    const b = document.createElement("button"); b.className = "small" + (n === nPl ? " sel" : "");
+    b.textContent = n === 1 ? "1 player" : n + " players"; b.disabled = n < MODES[gm].min;
+    b.onclick = () => { audio(); nPl = n; buildMenu(); };
+    np.appendChild(b);
+  }
 }
-function show(id) { ["start", "pass", "over"].forEach(p => $(p).classList.toggle("hidden", p !== id)); $("setup").classList.toggle("hidden", id !== "setup"); }
+$("go").onclick = () => { audio(); beginSetup(0); };
 
-function bestText() { $("best").textContent = save.best ? "Best: " + save.best : ""; }
-bestText();
+// ---------- records ----------
+const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+function addRec(key, v, who, lowWins) {
+  const list = REC[key], e = { v, who, d: today() };
+  list.push(e); list.sort((a, b) => lowWins ? a.v - b.v : b.v - a.v);
+  const made = list.indexOf(e) < 5; REC[key] = list.slice(0, 5); store(); return made;
+}
+function checkTurnRecord(pts, who) {
+  if (pts > 0 && (!REC.turn || pts > REC.turn.v)) {
+    REC.turn = { v: pts, who, d: today() }; store();
+    pops.push({ x: CX, y: CY - R * .3, text: "🏆 New best turn: " + pts, t: performance.now() + 200, big: true });
+    SFX.chime();
+  }
+}
+function recTable(list, unit) {
+  if (!list.length) return '<p class="tip">No scores yet</p>';
+  return '<table class="rec">' + list.map((e, i) => "<tr><td>" + (i + 1) + ".</td><td class=n>" + e.v + (unit || "") +
+    "</td><td>" + (e.who || "") + "</td><td>" + (e.d || "") + "</td></tr>").join("") + "</table>";
+}
+function showRecords() {
+  $("recList").innerHTML =
+    "<div><h3>🔥 Best 3-dart turn</h3>" + (REC.turn ? '<table class="rec"><tr><td class=n>' + REC.turn.v + "</td><td>" + (REC.turn.who || "") + "</td><td>" + REC.turn.d + "</td></tr></table>" : '<p class="tip">No turns yet</p>') + "</div>" +
+    "<div><h3>🎯 10 Rounds: top 5</h3>" + recTable(REC.rounds) + "</div>" +
+    "<div><h3>🎈 Fly-By: top 5</h3>" + recTable(REC.flyby) + "</div>" +
+    "<div><h3>🕐 Round the Clock: fewest darts</h3>" + recTable(REC.clock, " darts") + "</div>" +
+    "<div><h3>501: fewest darts</h3>" + recTable(REC.x01, " darts") + "</div>";
+  show("records");
+}
+$("recBtn").onclick = () => { audio(); showRecords(); };
+$("recBack").onclick = () => show("start");
+let resetArmed = false;
+$("recReset").onclick = () => {
+  if (!resetArmed) { resetArmed = true; $("recReset").textContent = "Tap again to wipe"; setTimeout(() => { resetArmed = false; $("recReset").textContent = "Reset records"; }, 3000); return; }
+  resetArmed = false; $("recReset").textContent = "Reset records";
+  REC.turn = null; ["rounds", "flyby", "clock", "x01"].forEach(k => REC[k] = []); store(); showRecords();
+};
 
-// ---------- menu / setup ----------
-$("one").onclick = () => { audio(); players = 1; beginSetup(0); };
-$("two").onclick = () => { audio(); players = 2; beginSetup(0); };
+// ---------- panels / HUD ----------
+function show(id) {
+  ["start", "pass", "over", "records", "quit"].forEach(p => $(p).classList.toggle("hidden", p !== id));
+  $("setup").classList.toggle("hidden", id !== "setup");
+}
+const pname = i => nPl > 1 ? "P" + (i + 1) : "";
+function pillText(i) {
+  const p = P[i], n = nPl > 1 ? "P" + (i + 1) + " " : "";
+  if (gm === "rounds" || gm === "flyby") return n + p.score + (p.dblNext ? " ⭐" : "");
+  if (gm === "clock") return n + "→ " + SEQ[Math.min(p.t, SEQ.length - 1)];
+  if (gm === "x01") return n + p.rem;
+  if (gm === "killer") return n + "#" + p.num + " " + (p.out ? "✖" : "❤️".repeat(p.lives)) + (p.killer && !p.out ? "🔪" : "");
+  return n;
+}
+function hud() {
+  const box = $("pills"); box.innerHTML = "";
+  if (mode === "menu" || !P.length) { resize(); return; }
+  P.forEach((p, i) => {
+    const s = document.createElement("div");
+    s.className = "pill" + (i === cur ? " on" : "") + (p.out ? " out" : "");
+    s.style.borderColor = nPl > 1 ? COLS[i] : "transparent"; s.textContent = pillText(i); box.appendChild(s);
+  });
+  $("quitBtn").classList.toggle("hidden", !(mode === "play" || mode === "pass"));
+  resize();
+}
+
+// ---------- face setup ----------
 function beginSetup(i) {
-  setupFor = i; cur = i; mode = "setup"; stuck = []; show("setup");
-  $("setupTitle").textContent = (players > 1 ? "Player " + (i + 1) + ": " : "") + "pick a face to throw at";
-  const f = face(i); $("size").value = Math.round(f.s * 100); $("alpha").value = Math.round(f.a * 100); hud();
+  setupFor = i; cur = i; mode = "setup"; stuck = []; flyers = []; P = []; show("setup"); hud();
+  $("setupTitle").textContent = (nPl > 1 ? "Player " + (i + 1) + ": " : "") + "pick a face to throw at";
+  const f = face(i); $("size").value = Math.round(f.s * 100); $("alpha").value = Math.round(f.a * 100);
 }
 $("size").oninput = e => { face(setupFor).s = e.target.value / 100; };
 $("alpha").oninput = e => { face(setupFor).a = e.target.value / 100; };
@@ -220,46 +345,76 @@ $("file").onchange = e => {
   };
   im.src = url;
 };
-$("ready").onclick = () => {
-  store();
-  if (players > 1 && setupFor === 0) { beginSetup(1); return; }
-  startGame();
-};
+$("ready").onclick = () => { store(); if (setupFor + 1 < nPl) beginSetup(setupFor + 1); else startGame(); };
+
+// ---------- game flow ----------
 function startGame() {
-  scores = [0, 0]; round = 1; cur = 0; dartsLeft = 3; turnPts = 0; stuck = []; pops = []; lastPower = null;
-  mode = "play"; show(null); hud();
+  const nums = ORDER.slice().sort(() => Math.random() - .5);
+  P = [...Array(nPl)].map((_, i) => ({ score: 0, darts: 0, t: 0, rem: 501, num: nums[i], lives: LIVES, killer: false, out: false, dblNext: false }));
+  cur = 0; round = 1; pops = []; flyers = []; nextFly = performance.now() + 1500; lastPower = null;
+  startTurn(true);
 }
+function startTurn(first) {
+  stuck = []; dartsLeft = 3; turnPts = 0; hand = null;
+  const p = P[cur]; turnStartRem = p.rem; turnDouble = p.dblNext; p.dblNext = false;
+  if (nPl > 1 || (first && gm === "killer")) {
+    mode = "pass"; $("passTitle").textContent = "Player " + (cur + 1); $("passTitle").style.color = COLS[cur];
+    $("passText").textContent = passText(p); $("passExtra").innerHTML = first && gm === "killer" ? killerList() : ""; show("pass");
+  } else { mode = "play"; show(null); }
+  hud();
+}
+function passText(p) {
+  if (gm === "rounds" || gm === "flyby") return "Round " + round + " of " + ROUNDS + (turnDouble ? " · ⭐ double points!" : "");
+  if (gm === "clock") return "Your target: " + SEQ[p.t];
+  if (gm === "x01") return p.rem + " left";
+  if (gm === "killer") return "Your number: " + p.num + " · " + (p.killer ? "🔪 You're a killer! Hit the others' doubles." : "Hit double " + p.num + " to become a killer.");
+  return "";
+}
+function killerList() {
+  return '<p class="scores">' + P.map((p, i) => '<span style="color:' + COLS[i] + '">P' + (i + 1) + ": " + p.num + "</span>").join(" · ") + "</p>";
+}
+$("passGo").onclick = () => { audio(); mode = "play"; show(null); hud(); };
+let pausedFrom = "play";
+$("quitBtn").onclick = () => { if (mode === "play" || mode === "pass") { pausedFrom = mode; mode = "paused"; show("quit"); } };
+$("quitYes").onclick = () => toMenu();
+$("quitNo").onclick = () => { mode = pausedFrom; show(pausedFrom === "pass" ? "pass" : null); hud(); };
+function toMenu() { mode = "menu"; P = []; stuck = []; flyers = []; pops = []; show("start"); buildMenu(); hud(); $("quitBtn").classList.add("hidden"); }
 $("again").onclick = () => { audio(); startGame(); };
 $("faces").onclick = () => { audio(); beginSetup(0); };
-$("menu").onclick = () => { mode = "menu"; scores = [0, 0]; stuck = []; show("start"); hud(); };
-$("passGo").onclick = () => { audio(); mode = "play"; show(null); };
+$("menu").onclick = () => toMenu();
 
-// ---------- end of turn ----------
-function endTurn() {
-  setTimeout(() => {
-    stuck = []; dartsLeft = 3; turnPts = 0;
-    if (players > 1 && cur === 0) { cur = 1; }
-    else { cur = 0; round++; }
-    hud();
-    if (round > ROUNDS) return finish();
-    if (players > 1) {
-      mode = "pass"; $("passTitle").textContent = "Player " + (cur + 1);
-      $("passText").textContent = "Round " + round + " · your throw."; show("pass");
-    }
-  }, 1100);
+let pendingEnd = null;
+function endTurn(winner) {
+  if (pendingEnd) return;
+  const scoring = gm === "rounds" || gm === "flyby" || (gm === "x01" && P[cur].rem !== turnStartRem);
+  if (scoring) checkTurnRecord(turnPts, pname(cur));
+  pendingEnd = setTimeout(() => {
+    pendingEnd = null;
+    if (winner !== undefined) return finish(winner);
+    let n = cur, guard = 0;
+    do { n = (n + 1) % nPl; if (n === 0) round++; } while (P[n].out && ++guard < 10);
+    cur = n;
+    if ((gm === "rounds" || gm === "flyby") && round > ROUNDS) return finish();
+    startTurn();
+  }, 1200);
 }
-function finish() {
-  mode = "over"; show("over");
-  let html;
-  if (players === 1) {
-    const isBest = scores[0] > save.best; if (isBest) { save.best = scores[0]; store(); }
-    $("overTitle").textContent = isBest ? "🏆 New best!" : "🎯 Finished";
-    html = "Score: <b>" + scores[0] + "</b><br>Best: " + save.best;
+function finish(winner) {
+  mode = "over"; show("over"); hud(); $("quitBtn").classList.add("hidden");
+  let title, html = "";
+  if (gm === "rounds" || gm === "flyby") {
+    const order = P.map((p, i) => i).sort((a, b) => P[b].score - P[a].score);
+    const made = P.map((p, i) => addRec(gm, p.score, pname(i)));
+    if (nPl === 1) title = made[0] && REC[gm][0].v === P[0].score ? "🏆 New top score!" : made[0] ? "🏆 Top 5!" : "🎯 Finished";
+    else title = P[order[0]].score === P[order[1]].score ? "🤝 A draw!" : "🏆 Player " + (order[0] + 1) + " wins!";
+    html = order.map(i => (nPl > 1 ? '<span style="color:' + COLS[i] + '">P' + (i + 1) + "</span>: " : "Score: ") + "<b>" + P[i].score + "</b>" + (made[i] ? " ⭐" : "")).join("<br>");
+  } else if (gm === "clock" || gm === "x01") {
+    const d = P[winner].darts, made = addRec(gm, d, pname(winner), true);
+    title = nPl > 1 ? "🏆 Player " + (winner + 1) + " wins!" : (made && REC[gm][0].v === d ? "🏆 New record!" : "🎯 Done!");
+    html = (gm === "x01" ? "Checked out" : "Round the clock") + " in <b>" + d + "</b> darts" + (made ? " ⭐ top 5" : "");
   } else {
-    $("overTitle").textContent = scores[0] === scores[1] ? "🤝 A draw!" : "🏆 Player " + (scores[0] > scores[1] ? 1 : 2) + " wins!";
-    html = "P1: <b>" + scores[0] + "</b><br>P2: <b>" + scores[1] + "</b>";
+    title = "🔪 Player " + (winner + 1) + " wins!"; html = "Last one standing.";
   }
-  $("overScores").innerHTML = html; bestText(); ding(true);
+  $("overTitle").textContent = title; $("overScores").innerHTML = html; ding(true);
 }
 
 // ---------- input ----------
@@ -273,7 +428,7 @@ cv.addEventListener("pointerdown", e => {
     else drag0 = { x: e.clientX, y: e.clientY, ox: f.ox, oy: f.oy };
     return;
   }
-  if (mode !== "play" || flying || hand || dartsLeft <= 0) return;
+  if (mode !== "play" || flying || hand || dartsLeft <= 0 || pendingEnd) return;
   if (e.clientY < ZONE) return;
   hand = { id: e.pointerId, x: e.clientX, y: e.clientY, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
 });
@@ -298,7 +453,8 @@ function up(e) {
   if (mode === "setup") { if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) { drag0 = null; store(); } return; }
   if (!hand || hand.id !== e.pointerId) return;
   const now = performance.now(); hand.pts.push({ x: e.clientX, y: e.clientY, t: now });
-  throwDart(hand, now); hand = null;
+  if (mode === "play") throwDart(hand, now);
+  hand = null;
 }
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); hand = null; pinch0 = drag0 = null; });
 
@@ -312,39 +468,135 @@ function throwDart(h, now) {
   const dt = Math.max(16, last.t - first.t), vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt;
   const travel = Math.hypot(last.x - pts[0].x, last.y - pts[0].y);
   if (vy > -0.35 || travel < 40) return;          // not a throw, dart stays in hand
-  const speed = -vy, ideal = idealSpeed(), err = speed / ideal - 1;
+  const speed = -vy, err = speed / idealSpeed() - 1;
   // angle of the swipe aims left/right; speed sets height (soft drops low, hard flies high)
   const lx = last.x + (vx / speed) * (last.y - CY) + gauss() * R * (0.025 + Math.abs(err) * 0.06);
   const ly = CY - err * R * 2.6 + gauss() * R * 0.025;
   lastPower = err;
   flying = { x0: last.x, y0: last.y - R * .55, x1: lx, y1: ly, t0: now, dur: 380 };
-  dartsLeft--; whoosh();
+  dartsLeft--; P[cur].darts++; whoosh();
+}
+function pop(x, y, text, big, delay) {
+  pops.push({ x: Math.max(80, Math.min(W - 80, x)), y: Math.max(130, Math.min(H - 40, y)), text, big, t: performance.now() + (delay || 0) });
 }
 function land(d) {
-  const s = scoreAt(d.x1, d.y1);
-  const offscreen = d.y1 < -20 || d.y1 > H || d.x1 < -20 || d.x1 > W + 20;
-  if (!offscreen) stuck.push({ x: d.x1, y: d.y1, c: COLS[cur] });
-  scores[cur] += s.pts; turnPts += s.pts; hud();
-  if (s.pts) { thunk(); squish = { t: performance.now(), x: d.x1, y: d.y1 }; if (s.pts >= 40 || s.label === "BULL!") ding(s.pts >= 50); }
-  else tone(220, .2, "sine", .12, 110);
-  pops.push({ x: Math.max(60, Math.min(W - 60, d.x1)), y: Math.max(110, Math.min(H - 40, d.y1)), text: s.pts ? s.label + (s.label.match(/^[TD]/) ? " · " + s.pts : "") : "Miss", t: performance.now(), big: s.pts >= 50 || s.label[0] === "T" });
+  const s = scoreAt(d.x1, d.y1), p = P[cur], now = performance.now();
+  const off = d.y1 < -20 || d.y1 > H || d.x1 < -20 || d.x1 > W + 20;
+  if (!off) stuck.push({ x: d.x1, y: d.y1, c: COLS[cur] });
+  if (s.pts) { thunk(); squish = { t: now }; } else tone(220, .2, "sine", .12, 110);
+  const label = s.pts ? s.label + (/^[TD]/.test(s.label) ? " · " + s.pts : "") : "Miss";
+
+  // Fly-By: did the dart catch anything flying past?
+  if (gm === "flyby") {
+    for (const f of flyers) {
+      if (f.hit) continue;
+      if (Math.hypot(f.x - d.x1, f.y - d.y1) < R * (f.type.size + .04)) {
+        f.hit = now; SFX[f.type.sfx]();
+        if (f.type.k === "star") p.dblNext = true; else p.score += f.type.bonus;
+        pop(f.x, f.y - R * .2, f.type.text, true, 150);
+      }
+    }
+  }
+
+  if (gm === "rounds" || gm === "flyby") {
+    const add = s.pts * (turnDouble ? 2 : 1);
+    p.score += add; turnPts += s.pts;
+    if (s.pts >= 40) ding(s.pts >= 50);
+    pop(d.x1, d.y1, turnDouble && s.pts ? label + " ×2" : label, s.pts >= 50 || s.m === 3);
+  } else if (gm === "clock") {
+    const tgt = SEQ[p.t]; let adv = 0;
+    if (tgt <= 20 && s.n === tgt) adv = s.m;
+    else if (tgt === 25 && s.n === 25) adv = 1;
+    else if (tgt === 50 && s.n === 50) adv = 1;
+    if (adv) {
+      const cap = tgt <= 20 ? SEQ.indexOf(25) : SEQ.length;
+      p.t = Math.min(cap, p.t + adv); ding(adv > 1);
+      pop(d.x1, d.y1, (adv > 1 ? s.label + "! +" + adv : "✔ " + s.label), adv > 1);
+      if (p.t >= SEQ.length) { pop(CX, CY, "🎉 Round the clock!", true, 200); hud(); return endTurn(cur); }
+    } else pop(d.x1, d.y1, s.pts ? label + " ✖" : "Miss", false);
+  } else if (gm === "x01") {
+    const left = p.rem - s.pts;
+    if (left < 0 || left === 1 || (left === 0 && !s.dbl)) {
+      p.rem = turnStartRem; buzz(); pop(d.x1, d.y1, label, false); pop(CX, CY, "BUST!", true, 250);
+      dartsLeft = 0; hud(); return endTurn();
+    }
+    p.rem = left; turnPts += s.pts;
+    pop(d.x1, d.y1, label, s.pts >= 50 || s.m === 3);
+    if (left === 0) { ding(true); pop(CX, CY, "🎉 Checkout!", true, 200); hud(); return endTurn(cur); }
+  } else if (gm === "killer") {
+    let msg = s.pts ? label : "Miss", big = false;
+    if (s.m === 2) {
+      const own = s.n === p.num, victim = P.findIndex((q, i) => i !== cur && q.num === s.n && !q.out);
+      if (own && !p.killer) { p.killer = true; msg = "🔪 KILLER!"; big = true; ding(true); }
+      else if (own && p.killer) { p.lives--; msg = "Oops! Own double −❤"; buzz(); if (!p.lives) p.out = true; }
+      else if (victim >= 0 && p.killer) {
+        const q = P[victim]; q.lives--; if (!q.lives) q.out = true;
+        msg = q.out ? "P" + (victim + 1) + " is OUT!" : "P" + (victim + 1) + " −❤"; big = true; ding(q.out);
+      }
+    }
+    pop(d.x1, d.y1, msg, big);
+    hud();
+    const alive = P.map((q, i) => i).filter(i => !P[i].out);
+    if (alive.length === 1) return endTurn(alive[0]);
+    if (p.out) { dartsLeft = 0; return endTurn(); }
+  }
+  hud();
   if (dartsLeft <= 0) {
-    if (turnPts === 180) pops.push({ x: CX, y: CY, text: "ONE HUNDRED AND EIGHTY!", t: performance.now() + 300, big: true });
-    else pops.push({ x: CX, y: ZONE + 30, text: "Turn: " + turnPts, t: performance.now() + 300, big: false });
+    if (gm !== "clock" && gm !== "killer") {
+      if (turnPts === 180) pop(CX, CY, "ONE HUNDRED AND EIGHTY!", true, 300);
+      else pop(CX, ZONE + 40, "Turn: " + turnPts, false, 300);
+    }
     endTurn();
   }
 }
 
+// ---------- flyers (Fly-By) ----------
+function spawnFlyer(now) {
+  const tot = FLYERS.reduce((a, f) => a + f.w, 0); let r = Math.random() * tot, type = FLYERS[0];
+  for (const f of FLYERS) { if ((r -= f.w) < 0) { type = f; break; } }
+  const dir = Math.random() < .5 ? 1 : -1, span = W + R * .6;
+  flyers.push({ type, dir, x: dir > 0 ? -R * .3 : W + R * .3, y0: CY + (Math.random() * 1.7 - .85) * R, y: 0,
+    v: span / type.t, born: now, hit: 0, ph: Math.random() * 6 });
+}
+function updateFlyers(now, dt) {
+  if (gm !== "flyby" || !P.length) { flyers = []; return; }
+  if (mode === "play" && now > nextFly && flyers.filter(f => !f.hit).length < 2) {
+    spawnFlyer(now); nextFly = now + 1800 + Math.random() * 2600;
+  }
+  if (mode !== "play") return;
+  flyers.forEach(f => {
+    if (f.hit) { f.y -= dt * R * 2.5; f.x += f.dir * dt * f.v * .3; return; }
+    f.x += f.dir * f.v * dt;
+    const age = (now - f.born) / 1000;
+    f.y = f.y0 + (f.type.k === "ufo" ? Math.sin(age * 4 + f.ph) * R * .12 : f.type.k === "fly" ? Math.sin(age * 9 + f.ph) * R * .18 : f.type.k === "balloon" ? Math.sin(age * 1.5) * R * .05 : 0);
+  });
+  flyers = flyers.filter(f => f.x > -R && f.x < W + R && (!f.hit || now - f.hit < 900));
+}
+function drawFlyers(now) {
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  flyers.forEach(f => {
+    const sz = R * f.type.size * 2;
+    ctx.save(); ctx.translate(f.x, f.y);
+    if (f.hit) {
+      ctx.globalAlpha = Math.max(0, 1 - (now - f.hit) / 900);
+      if (f.type.k === "balloon" || f.type.k === "bomb") { ctx.font = sz * 1.2 + "px sans-serif"; ctx.fillText("💥", 0, 0); ctx.restore(); return; }
+    }
+    if (f.dir > 0 && (f.type.k === "bird" || f.type.k === "fly")) ctx.scale(-1, 1);
+    if (f.type.k === "star") { ctx.shadowColor = "#FFEB3B"; ctx.shadowBlur = 20; }
+    ctx.font = sz + "px sans-serif"; ctx.fillText(f.type.e, 0, 0);
+    ctx.restore();
+  });
+}
+
 // ---------- drawing ----------
-function drawBoard() {
-  // cabinet + black surround
+function segPath(r0, r1, i) {
+  const a0 = (-90 - 9 + i * 18) * Math.PI / 180, a1 = a0 + Math.PI / 10;
+  ctx.beginPath(); ctx.arc(CX, CY, R * r1, a0, a1); ctx.arc(CX, CY, R * r0, a1, a0, true); ctx.closePath();
+}
+function drawBoard(now) {
   ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(CX, CY, R * 1.22, 0, 7); ctx.fill();
   ctx.strokeStyle = "#5D4037"; ctx.lineWidth = R * .05; ctx.stroke();
-  const seg = (r0, r1, i, col) => {
-    const a0 = (-90 - 9 + i * 18) * Math.PI / 180, a1 = a0 + Math.PI / 10;
-    ctx.beginPath(); ctx.arc(CX, CY, R * r1, a0, a1); ctx.arc(CX, CY, R * r0, a1, a0, true); ctx.closePath();
-    ctx.fillStyle = col; ctx.fill();
-  };
+  const seg = (r0, r1, i, col) => { segPath(r0, r1, i); ctx.fillStyle = col; ctx.fill(); };
   for (let i = 0; i < 20; i++) {
     const dark = i % 2 === 0;
     seg(RB.outer, RB.tIn, i, dark ? "#1A1A1A" : "#F3E5C4");
@@ -354,7 +606,6 @@ function drawBoard() {
   }
   ctx.fillStyle = "#2E7D32"; ctx.beginPath(); ctx.arc(CX, CY, R * RB.outer, 0, 7); ctx.fill();
   ctx.fillStyle = "#C62828"; ctx.beginPath(); ctx.arc(CX, CY, R * RB.bull, 0, 7); ctx.fill();
-  // wires
   ctx.strokeStyle = "rgba(200,200,200,.55)"; ctx.lineWidth = 1;
   [RB.outer, RB.tIn, RB.tOut, RB.dIn, 1].forEach(r => { ctx.beginPath(); ctx.arc(CX, CY, R * r, 0, 7); ctx.stroke(); });
   for (let i = 0; i < 20; i++) {
@@ -362,17 +613,40 @@ function drawBoard() {
     ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * R * RB.outer, CY + Math.sin(a) * R * RB.outer);
     ctx.lineTo(CX + Math.cos(a) * R, CY + Math.sin(a) * R); ctx.stroke();
   }
-  // numbers
-  ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(R * .12) + "px system-ui,sans-serif";
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ORDER.forEach((n, i) => { const a = (-90 + i * 18) * Math.PI / 180; ctx.fillText(n, CX + Math.cos(a) * R * 1.11, CY + Math.sin(a) * R * 1.11); });
+  // numbers (coloured by owner in Killer)
+  ctx.font = "bold " + Math.round(R * .12) + "px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ORDER.forEach((n, i) => {
+    const a = (-90 + i * 18) * Math.PI / 180, owner = gm === "killer" && P.length ? P.findIndex(p => p.num === n && !p.out) : -1;
+    ctx.fillStyle = owner >= 0 ? COLS[owner] : "#fff";
+    ctx.fillText(n, CX + Math.cos(a) * R * 1.11, CY + Math.sin(a) * R * 1.11);
+  });
+}
+// glow over the bit of the board that matters right now (drawn above the face so it shows through)
+function drawTargets(now) {
+  if (!P.length || mode === "setup") return;
+  const pulse = .35 + .25 * Math.sin(now / 200), p = P[cur];
+  ctx.save();
+  if (gm === "clock" && p.t < SEQ.length) {
+    const tgt = SEQ[p.t]; ctx.fillStyle = "rgba(255,235,59," + pulse + ")";
+    if (tgt <= 20) { segPath(RB.outer, 1, ORDER.indexOf(tgt)); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(CX, CY, R * (tgt === 25 ? RB.outer : RB.bull), 0, 7); if (tgt === 25) ctx.arc(CX, CY, R * RB.bull, 0, 7, true); ctx.fill("evenodd"); }
+  } else if (gm === "killer") {
+    P.forEach((q, i) => {
+      if (q.out) return;
+      const mine = i === cur, show = mine ? !q.killer : p.killer;
+      if (!show) return;
+      segPath(RB.dIn, 1, ORDER.indexOf(q.num)); ctx.fillStyle = COLS[i]; ctx.globalAlpha = mine ? pulse + .3 : .5 + pulse * .6; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    });
+  }
+  ctx.restore();
 }
 
 function drawFace(now) {
   const i = cur, f = save.faces[i] || { ox: 0, oy: 0, s: 1.1, a: .55 }, im = faceImgs[i];
   let sx = 1, sy = 1;
   const st = (now - squish.t) / 1000;
-  if (st < .6) { const k = Math.exp(-st * 7) * Math.sin(st * 40) * .09; sx = 1 + k; sy = 1 - k; }
+  if (st >= 0 && st < .6) { const k = Math.exp(-st * 7) * Math.sin(st * 40) * .09; sx = 1 + k; sy = 1 - k; }
   ctx.save();
   ctx.beginPath(); ctx.arc(CX, CY, R * 1.22, 0, 7); ctx.clip();
   const fx = CX + f.ox * R, fy = CY + f.oy * R, rad = R * f.s;
@@ -385,13 +659,12 @@ function drawFace(now) {
   } else {
     // simple cartoon face when no photo is chosen
     ctx.fillStyle = "#FFCC80"; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.fill();
-    ctx.fillStyle = "#3E2723";
-    const hurt = st < .6;
-    if (hurt) { ctx.lineWidth = rad * .06; ctx.strokeStyle = "#3E2723";
-      [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(s * rad * .45, -rad * .32); ctx.lineTo(s * rad * .25, -rad * .18); ctx.moveTo(s * rad * .25, -rad * .32); ctx.lineTo(s * rad * .45, -rad * .18); ctx.stroke(); });
-    } else [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(s * rad * .35, -rad * .25, rad * .09, 0, 7); ctx.fill(); });
-    ctx.beginPath(); ctx.lineWidth = rad * .07; ctx.strokeStyle = "#3E2723";
-    if (hurt) { ctx.arc(0, rad * .42, rad * .2, Math.PI * 1.1, Math.PI * 1.9); } else ctx.arc(0, rad * .15, rad * .38, .2 * Math.PI, .8 * Math.PI);
+    ctx.fillStyle = ctx.strokeStyle = "#3E2723"; ctx.lineWidth = rad * .06;
+    const hurt = st >= 0 && st < .6;
+    if (hurt) [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(s * rad * .45, -rad * .32); ctx.lineTo(s * rad * .25, -rad * .18); ctx.moveTo(s * rad * .25, -rad * .32); ctx.lineTo(s * rad * .45, -rad * .18); ctx.stroke(); });
+    else [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(s * rad * .35, -rad * .25, rad * .09, 0, 7); ctx.fill(); });
+    ctx.beginPath(); ctx.lineWidth = rad * .07;
+    if (hurt) ctx.arc(0, rad * .42, rad * .2, Math.PI * 1.1, Math.PI * 1.9); else ctx.arc(0, rad * .15, rad * .38, .2 * Math.PI, .8 * Math.PI);
     ctx.stroke();
   }
   ctx.restore();
@@ -404,26 +677,36 @@ function drawFace(now) {
 function drawDart(x, y, len, ang, col, alpha) {
   // tip at (x,y), body pointing along ang (radians, 0 = down the screen)
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha == null ? 1 : alpha;
-  ctx.fillStyle = "#B0BEC5"; ctx.fillRect(-len * .018, 0, len * .036, len * .22);          // point
-  ctx.fillStyle = "#455A64"; ctx.fillRect(-len * .05, len * .2, len * .1, len * .38);        // barrel
+  ctx.fillStyle = "#B0BEC5"; ctx.fillRect(-len * .018, 0, len * .036, len * .22);
+  ctx.fillStyle = "#455A64"; ctx.fillRect(-len * .05, len * .2, len * .1, len * .38);
   ctx.fillStyle = "#90A4AE"; for (let i = 0; i < 5; i++) ctx.fillRect(-len * .05, len * (.24 + i * .07), len * .1, len * .02);
-  ctx.fillStyle = "#263238"; ctx.fillRect(-len * .02, len * .58, len * .04, len * .2);       // shaft
-  ctx.fillStyle = col;                                                                     // flights
+  ctx.fillStyle = "#263238"; ctx.fillRect(-len * .02, len * .58, len * .04, len * .2);
+  ctx.fillStyle = col;
   ctx.beginPath(); ctx.moveTo(0, len * .72); ctx.lineTo(-len * .17, len * 1.0); ctx.lineTo(0, len * .94); ctx.lineTo(len * .17, len * 1.0); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
 
+function infoLine() {
+  const p = P[cur]; if (!p) return "";
+  if (gm === "rounds" || gm === "flyby") return "Round " + Math.min(round, ROUNDS) + "/" + ROUNDS + (turnDouble ? " · ⭐ ×2" : "");
+  if (gm === "clock") return "🎯 Target: " + (p.t < SEQ.length ? (SEQ[p.t] === 50 ? "BULL" : SEQ[p.t]) : "done") + " · darts " + p.darts;
+  if (gm === "x01") return p.rem + " left · this turn " + turnPts;
+  if (gm === "killer") return p.killer ? "🔪 Hit the others' doubles" : "Hit double " + p.num + " to become a killer";
+  return "";
+}
 function drawZone() {
   ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.fillRect(0, ZONE, W, H - ZONE);
   ctx.strokeStyle = "rgba(255,193,7,.6)"; ctx.lineWidth = 3; ctx.setLineDash([12, 10]);
   ctx.beginPath(); ctx.moveTo(0, ZONE); ctx.lineTo(W, ZONE); ctx.stroke(); ctx.setLineDash([]);
-  if (mode !== "play") return;
-  // darts left
-  for (let i = 0; i < dartsLeft; i++) drawDart(W - 30 - i * 26, H - 120, 70, 0, COLS[cur]);
+  if (mode !== "play" && mode !== "paused") return;
+  const col = COLS[cur];
+  ctx.fillStyle = "#FFC107"; ctx.font = "800 22px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(infoLine(), CX, ZONE + 26);
+  for (let i = 0; i < dartsLeft; i++) drawDart(W - 30 - i * 26, H - 120, 70, 0, col);
   if (!hand && !flying && dartsLeft > 0) {
-    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = "bold 22px system-ui,sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("⬆️ Swipe up to throw", CX, ZONE + 34);
-    drawDart(CX, Math.max(ZONE + 54, H - 40 - R * .7), R * .7, 0, COLS[cur], .9);
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = "bold 20px system-ui,sans-serif";
+    ctx.fillText("⬆️ Swipe up to throw", CX, ZONE + 58);
+    drawDart(CX, Math.max(ZONE + 78, H - 40 - R * .7), R * .7, 0, col, .9);
   }
   // power meter: green band is the sweet spot, white tick is your last throw
   const mx = 24, mTop = ZONE + 16, mH = Math.max(60, H - ZONE - 40);
@@ -432,38 +715,42 @@ function drawZone() {
   ctx.fillStyle = "rgba(76,175,80,.8)"; ctx.fillRect(mx - 8, toY(0.06), 16, toY(-0.06) - toY(0.06));
   if (lastPower != null) { ctx.fillStyle = "#fff"; ctx.fillRect(mx - 14, toY(lastPower) - 2, 28, 4); }
   ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = "14px system-ui,sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("hard", mx + 14, mTop + 10); ctx.fillText("soft", mx + 14, mTop + mH - 4);
+  ctx.fillText("hard", mx + 14, mTop + 8); ctx.fillText("soft", mx + 14, mTop + mH - 6);
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - (lastT || now)) / 1000); lastT = now;
   ctx.fillStyle = "#2B1D14"; ctx.fillRect(0, 0, W, H);
-  // wall boards
   ctx.fillStyle = "rgba(0,0,0,.18)"; for (let x = 0; x < W; x += 70) ctx.fillRect(x, 0, 3, ZONE);
-  drawBoard();
+  drawBoard(now);
   drawFace(now);
+  drawTargets(now);
   stuck.forEach(d => drawDart(d.x, d.y, R * .32, -0.35, d.c));
+  updateFlyers(now, dt); drawFlyers(now);
   drawZone();
   if (hand) drawDart(hand.x, hand.y - R * .55, R * .7, 0, COLS[cur]);
   if (flying) {
     const t = Math.min(1, (now - flying.t0) / flying.dur), e = 1 - (1 - t) * (1 - t);
     const x = flying.x0 + (flying.x1 - flying.x0) * e, y = flying.y0 + (flying.y1 - flying.y0) * e - Math.sin(Math.PI * t) * R * .35;
-    const len = R * (.7 - .38 * e);
     const ang = Math.atan2(flying.x1 - flying.x0, flying.y0 - flying.y1) * (1 - e) - 0.35 * e;
-    drawDart(x, y, len, ang, COLS[cur]);
+    drawDart(x, y, R * (.7 - .38 * e), ang, COLS[cur]);
     if (t >= 1) { const d = flying; flying = null; land(d); }
   }
-  pops = pops.filter(p => now - p.t < 1300);
+  pops = pops.filter(p => now - p.t < 1400);
+  ctx.textBaseline = "middle";
   pops.forEach(p => {
-    const k = (now - p.t) / 1300; if (k < 0) return;
-    ctx.globalAlpha = 1 - k; ctx.fillStyle = p.big ? "#FFC107" : "#fff";
-    ctx.font = "900 " + (p.big ? 34 : 26) + "px system-ui,sans-serif"; ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 5;
-    ctx.strokeText(p.text, p.x, p.y - 30 - k * 40); ctx.fillText(p.text, p.x, p.y - 30 - k * 40);
+    const k = (now - p.t) / 1400; if (k < 0) return;
+    ctx.globalAlpha = 1 - k * k; ctx.fillStyle = p.big ? "#FFC107" : "#fff";
+    let fs = p.big ? 30 : 24; ctx.font = "900 " + fs + "px system-ui,sans-serif";
+    const tw = ctx.measureText(p.text).width; if (tw > W - 24) { fs *= (W - 24) / tw; ctx.font = "900 " + fs + "px system-ui,sans-serif"; }
+    ctx.textAlign = "center"; const px = Math.max(12 + Math.min(tw, W - 24) / 2, Math.min(W - 12 - Math.min(tw, W - 24) / 2, p.x));
+    ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.lineWidth = 5;
+    ctx.strokeText(p.text, px, p.y - 30 - k * 40); ctx.fillText(p.text, px, p.y - 30 - k * 40);
     ctx.globalAlpha = 1;
   });
 }
-hud(); requestAnimationFrame(frame);
+buildMenu(); hud(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
