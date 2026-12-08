@@ -6,6 +6,12 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Locale;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ValueCallback;
@@ -25,6 +31,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> pendingPick;
+    private TextToSpeech tts;
+    private boolean ttsReady;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -77,6 +85,19 @@ public class MainActivity extends Activity {
             }
         });
 
+        // Caller voice for games: uses the phone's own offline text-to-speech.
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) {
+                if (status == TextToSpeech.SUCCESS) { tts.setLanguage(Locale.UK); tts.setPitch(0.85f); ttsReady = true; }
+            }
+        });
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void speak(String text) {
+                if (ttsReady && text != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "game");
+            }
+        }, "AndroidTTS");
+        registerPredictiveBack();
+
         if (state != null) web.restoreState(state);
         else web.loadUrl(HOME);
     }
@@ -123,10 +144,43 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (!goBackInApp()) super.onBackPressed();
+    }
+
+    /** Back inside a game returns to the menu. Returns false when already on the menu. */
+    private boolean goBackInApp() {
         String url = web.getUrl();
-        if (url != null && !url.equals(HOME) && web.canGoBack()) web.goBack();
-        else if (url != null && !url.equals(HOME)) web.loadUrl(HOME);
-        else super.onBackPressed();
+        if (url != null && !url.equals(HOME) && web.canGoBack()) { web.goBack(); return true; }
+        if (url != null && !url.equals(HOME)) { web.loadUrl(HOME); return true; }
+        return false;
+    }
+
+    /**
+     * Android 13+ (and always on Android 16) delivers Back through OnBackInvokedCallback instead of
+     * onBackPressed(). The app is compiled against an old SDK, so register it by reflection.
+     */
+    private void registerPredictiveBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            Object dispatcher = Activity.class.getMethod("getOnBackInvokedDispatcher").invoke(this);
+            Class<?> cb = Class.forName("android.window.OnBackInvokedCallback");
+            Object callback = Proxy.newProxyInstance(cb.getClassLoader(), new Class<?>[] { cb }, new InvocationHandler() {
+                @Override public Object invoke(Object proxy, Method m, Object[] args) {
+                    if ("onBackInvoked".equals(m.getName())) { if (!goBackInApp()) finish(); }
+                    else if ("hashCode".equals(m.getName())) return System.identityHashCode(proxy);
+                    else if ("equals".equals(m.getName())) return proxy == args[0];
+                    else if ("toString".equals(m.getName())) return "BackCallback";
+                    return null;
+                }
+            });
+            dispatcher.getClass().getMethod("registerOnBackInvokedCallback", int.class, cb).invoke(dispatcher, 0, callback);
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        super.onDestroy();
     }
 
     @Override

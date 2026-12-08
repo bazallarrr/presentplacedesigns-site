@@ -12,6 +12,8 @@
 #                                e.g. Dart Face for grown-ups. Output: build/<Name>.apk
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
+#   AAB=1                     -> also make build/<Name>.aab (Android App Bundle for Google Play),
+#                                via android/build-aab.sh, signed with the same keystore (Play upload key)
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd .. && pwd)
@@ -135,3 +137,6 @@ apksigner sign --ks "$KS" --ks-pass pass:arcade-kids --key-pass pass:arcade-kids
   --out "$OUT/$APK_NAME.apk" "$OUT/aligned.apk"
 apksigner verify "$OUT/$APK_NAME.apk"
 echo "Built $(pwd)/$OUT/$APK_NAME.apk (version 1.$VERSION)"
+
+# optional: Google Play app bundle from the same staged files
+if [ -n "${AAB:-}" ]; then APK_NAME=$APK_NAME ARCADE_KEYSTORE=$KS ./build-aab.sh; fi
