@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 8;
+self.ARCADE_VERSION = 9;
 
 self.ARCADE_GAMES = [
   {
@@ -45,5 +45,17 @@ self.ARCADE_GAMES = [
     by: "Grown-ups",
     added: "2026-12-07",
     hidden: true
+  },
+  {
+    // family game cast to the TV: hidden from the kids' menu, built as its own app.
+    file: "christmas-bingo.html",
+    name: "Christmas Bingo",
+    emoji: "🎄",
+    colour: "#C62828",
+    by: "Family",
+    added: "2026-12-11",
+    hidden: true,
+    orient: "landscape",
+    mic: true
   }
 ];
