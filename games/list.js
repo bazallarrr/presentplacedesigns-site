@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 12;
+self.ARCADE_VERSION = 13;
 
 self.ARCADE_GAMES = [
   {

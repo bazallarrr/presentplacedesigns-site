@@ -23,12 +23,21 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 #lights{position:absolute;left:0;top:0;width:1920px;height:72px;z-index:5;pointer-events:none}
 #lights .b{animation:tw 1.6s ease-in-out infinite alternate}
 @keyframes tw{from{opacity:.35}to{opacity:1}}
-#sleigh{position:absolute;top:110px;left:-520px;width:480px;height:130px;z-index:3;pointer-events:none;opacity:.9;animation:sleigh 46s linear infinite 8s}
-@keyframes sleigh{0%{transform:translate(0,0)}22%{transform:translate(2500px,-60px)}100%{transform:translate(2500px,-60px)}}
+#sky{position:absolute;inset:0;z-index:3;pointer-events:none}
+.fly{position:absolute;left:0;top:0;will-change:transform}
+.fly svg{display:block;overflow:visible}
+.fly .flap{animation:flap .32s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-.55)}}
+.fly .gallop{animation:gallop .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes gallop{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.fly .bob{animation:fbob 1.6s ease-in-out infinite alternate}
+@keyframes fbob{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
+.fly .wave{animation:fwave 1s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:100% 50%}
+@keyframes fwave{from{transform:skewY(-4deg)}to{transform:skewY(4deg)}}
 #star{position:absolute;top:150px;left:1500px;width:180px;height:4px;border-radius:4px;z-index:3;pointer-events:none;opacity:0;
   background:linear-gradient(90deg,transparent,#fff);animation:shoot 19s linear infinite 4s}
 @keyframes shoot{0%{opacity:0;transform:translate(0,0) rotate(-24deg)}1%{opacity:1}5%{opacity:0;transform:translate(-700px,320px) rotate(-24deg)}100%{opacity:0}}
-body.still #sleigh,body.still #star,body.still .ch *{animation:none!important}
+body.still #sky,body.still #star,body.still .ch *{animation:none!important}
 /* common */
 .hdr{position:absolute;left:150px;right:40px;top:84px;height:96px;display:flex;align-items:center;gap:22px;z-index:6}
 .logo{font-size:58px;font-weight:900;text-shadow:0 4px 0 #8b0d1a,0 8px 18px #0008;white-space:nowrap}
@@ -437,14 +446,7 @@ body.still #sleigh,body.still #star,body.still .ch *{animation:none!important}
 
 <div id="stage">
  <svg id="lights" viewBox="0 0 1920 72"></svg>
- <svg id="sleigh" viewBox="0 0 480 130">
-  <g fill="#8d5a35"><g id="deer"><ellipse cx="40" cy="70" rx="30" ry="14"/><rect x="18" y="74" width="6" height="26"/><rect x="54" y="74" width="6" height="26"/><circle cx="74" cy="56" r="10"/><path d="M74 46 l-6 -18 M74 46 l8 -16 M70 36 l-8 -4" stroke="#c9a66b" stroke-width="4"/></g>
-  <use href="#deer" x="95"/><use href="#deer" x="190"/></g><circle cx="83" cy="56" r="4" fill="#ff3b3b"/>
-  <path d="M110 70 L300 80 M205 70 L300 80" stroke="#cfa65a" stroke-width="2"/>
-  <path d="M300 60 Q300 100 340 100 L440 100 Q470 100 470 70 L440 70 L430 50 L320 50Z" fill="#d32f2f"/><path d="M300 108 L470 108" stroke="#f6c33b" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="380" cy="34" r="18" fill="#ffd2b0"/><path d="M362 30 Q380 0 398 30Z" fill="#d32f2f"/><circle cx="398" cy="20" r="5" fill="#fff"/><path d="M366 40 Q380 62 394 40Z" fill="#fff"/>
-  <rect x="410" y="30" width="34" height="24" rx="4" fill="#2e9a45"/><rect x="424" y="30" width="6" height="24" fill="#f6c33b"/>
- </svg>
+ <div id="sky"></div>
  <div id="star"></div>
 
  <!-- TITLE -->
@@ -1255,7 +1257,7 @@ function buildTune(T) {
   });
   ev.sort((x, y) => x[0] - y[0]); return { ev, len };
 }
-const mus = { on: false, ti: Math.floor(Math.random() * TUNES.length), bus: null, inp: null, duck: 1, timer: null, ev: [], i: 0, t0: 0, spb: .5, len: 0, feel: 'bright' };
+const mus = { on: false, ti: 0, bus: null, inp: null, duck: 1, timer: null, ev: [], i: 0, t0: 0, spb: .5, len: 0, feel: 'bright' };
 const musicGain = () => (S.settings.music || 0) / 100 * .9 * mus.duck;
 const MUSIC_SCREENS = ['title', 'night', 'players', 'game', 'check', 'pick', 'settings'];
 function loadTune(start) { const T = TUNES[mus.ti % TUNES.length], b = buildTune(T); mus.ev = b.ev; mus.len = b.len; mus.i = 0; mus.spb = 60 / T.bpm; mus.t0 = start; mus.feel = T.feel; }
@@ -1317,7 +1319,33 @@ function musicNext() { const was = mus.on; musicStop(); mus.ti = (mus.ti + 1) % 
 
 /* ---------------- crowd cheer + applause (made here, no sound files) ---------------- */
 let NBL; function longNoise() { if (NBL) return NBL; const a = AC, b = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return NBL = b; }
-function crowd(big) {
+const APPL = {};
+function applause(big) {   // about 40-60 people clapping, each at their own speed and pitch, swelling then dying away
+  if (APPL[big]) return APPL[big];
+  const a = AC, sr = a.sampleRate, dur = big ? 10.5 : 7, n = Math.floor(sr * dur), buf = a.createBuffer(2, n, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
+  const people = big ? 60 : 42;
+  for (let p = 0; p < people; p++) {
+    const fc = 900 + Math.random() * 1900, q = 1.2 + Math.random() * 1.6, w = 2 * Math.PI * fc / sr, al = Math.sin(w) / (2 * q), cw = Math.cos(w);
+    const b0 = al / (1 + al), b2 = -al / (1 + al), a1 = -2 * cw / (1 + al), a2 = (1 - al) / (1 + al);
+    const pan = Math.random(), lv = Math.sqrt(1 - pan), rvv = Math.sqrt(pan), loud = .5 + Math.random() * .7, tau = (.004 + Math.random() * .005) * sr;
+    const rate = 3.2 + Math.random() * 2.2, start = Math.random() * .6, stop = dur * (big ? .55 : .5) + Math.random() * dur * .4;
+    let t = start;
+    while (t < stop) {
+      const fade = Math.min(1, (t - start) / .5 + .3) * (t > stop - 1.2 ? Math.max(.15, (stop - t) / 1.2) : 1);
+      const i0 = Math.floor(t * sr), len = Math.min(Math.floor(tau * 6), n - i0); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      const amp = loud * fade * (.75 + Math.random() * .5);
+      for (let i = 0; i < len; i++) {
+        const x = (Math.random() * 2 - 1) * Math.exp(-i / tau) * (i < 30 ? i / 30 : 1), y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y; const v = (y * 2.2 + x * .25) * amp; L[i0 + i] += v * lv; R[i0 + i] += v * rvv;
+      }
+      t += (1 / rate) * (.9 + Math.random() * .2);
+    }
+  }
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i]));
+  const k = .5 / (pk || 1); for (let i = 0; i < n; i++) { L[i] *= k; R[i] *= k; }
+  return APPL[big] = buf;
+}
+function crowd(big, cheerOnly) {
   const a = ac(); if (!a || !S.settings.sfxVol) return;
   const t0 = a.currentTime + .03, len = big ? 2.2 : 1.5, master = a.createGain(); master.gain.value = .9; master.connect(sfxOut());
   const voices = big ? 22 : 15;
@@ -1335,12 +1363,16 @@ function crowd(big) {
   const n = a.createBufferSource(), nf = a.createBiquadFilter(), ng = a.createGain(); n.buffer = longNoise(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = .6;
   ng.gain.setValueAtTime(.0001, t0); ng.gain.exponentialRampToValueAtTime(.12, t0 + .12); ng.gain.exponentialRampToValueAtTime(.0001, t0 + len + .4);
   n.connect(nf).connect(ng).connect(master); n.start(t0); n.stop(t0 + len + .5);
-  const clapLen = len + (big ? 1.2 : .8), claps = Math.round(clapLen * (big ? 95 : 70));
-  for (let i = 0; i < claps; i++) {
-    const x = Math.pow(Math.random(), 1.6), ct = t0 + .1 + x * clapLen, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    s.buffer = longNoise(); f.type = 'bandpass'; f.frequency.value = 800 + Math.random() * 1800; f.Q.value = 1.2 + Math.random();
-    g.gain.setValueAtTime((.08 + Math.random() * .1) * (1 - x * .7), ct); g.gain.exponentialRampToValueAtTime(.001, ct + .018 + Math.random() * .02);
-    s.connect(f).connect(g).connect(master); s.start(ct, Math.random() * 2.5, .05);
+  if (cheerOnly) return;
+  const src = a.createBufferSource(), rv = a.createConvolver(), wet = a.createGain(), dry = a.createGain();
+  src.buffer = applause(big); rv.buffer = hall(a); wet.gain.value = .35; dry.gain.value = 1;
+  src.connect(dry).connect(master); src.connect(rv).connect(wet).connect(master); src.start(t0 + .15);
+  const whoops = big ? 5 : 3;   // a few whistles and "woo!"s from the crowd while they clap
+  for (let i = 0; i < whoops; i++) {
+    const st = t0 + .6 + Math.random() * (big ? 5 : 3.5), o = a.createOscillator(), g = a.createGain(), f = 1700 + Math.random() * 900;
+    o.type = 'sine'; o.frequency.setValueAtTime(f * .8, st); o.frequency.exponentialRampToValueAtTime(f * 1.25, st + .18); o.frequency.exponentialRampToValueAtTime(f * .95, st + .5);
+    g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(.035, st + .05); g.gain.exponentialRampToValueAtTime(.0001, st + .55);
+    o.connect(g).connect(master); o.start(st); o.stop(st + .6);
   }
 }
 
@@ -1350,7 +1382,8 @@ let ND = null;   // the setup being edited
 const needStd = d => d.rounds * (d.kind === 'num' ? 2 : 1), needMega = d => d.rounds;
 function openNight(kind) {
   const n = N0();
-  ND = n ? JSON.parse(JSON.stringify(n)) : { rounds: 3, kind: kind || 'num', prizes: true, std: 0, mega: 0, snow: true, jackpot: '', edited: false };
+  ND = n ? JSON.parse(JSON.stringify(n)) : { rounds: 3, kind: kind || 'num', prizes: true, std: 0, mega: 0, snow: true, jackpot: JACK_DEF, edited: false };
+  if (ND.jackpot == null || ND.jackpot === '') ND.jackpot = JACK_DEF;
   if (!n && kind) ND.kind = kind;
   if (!ND.edited) { ND.std = needStd(ND); ND.mega = needMega(ND); }
   show('night');
@@ -1364,7 +1397,7 @@ function drawNight() {
     <div class="seg"><button class="${d.kind === 'num' ? 'on' : ''}" data-act="ndset" data-k="kind" data-v='"num"'>🔢 Numbers</button><button class="${d.kind === 'pic' ? 'on' : ''}" data-act="ndset" data-k="kind" data-v='"pic"'>🎅 Pictures</button></div>
     <div class="nh">⛄ Finish with a Snowball Jackpot?</div>
     <div class="seg"><button class="${d.snow ? 'on' : ''}" data-act="ndset" data-k="snow" data-v="true">✅ Yes</button><button class="${!d.snow ? 'on' : ''}" data-act="ndset" data-k="snow" data-v="false">❌ No</button></div>
-    ${d.snow ? `<input id="jackIn" maxlength="40" placeholder="Jackpot prize, e.g. Big Christmas hamper" value="${esc(d.jackpot || '')}">` : ''}`;
+    ${d.snow ? `<input id="jackIn" maxlength="40" onfocus="this.select()" placeholder="Snowball prize" value="${esc(d.jackpot || '')}">` : ''}`;
   $('nR').innerHTML = `<div class="nh">Playing for prizes?</div>
     <div class="seg"><button class="${d.prizes ? 'on' : ''}" data-act="ndset" data-k="prizes" data-v="true">🎁 Yes</button><button class="${!d.prizes ? 'on' : ''}" data-act="ndset" data-k="prizes" data-v="false">❌ No</button></div>
     ${d.prizes ? `
@@ -1377,10 +1410,10 @@ function drawNight() {
   $('nGo').textContent = live ? '✔ Save changes' : "▶ Let's play!";
 }
 function nightGo() {
-  const d = ND, j = $('jackIn'); if (j) d.jackpot = j.value.trim();
+  const d = ND, j = $('jackIn'); if (j) d.jackpot = j.value.trim() || JACK_DEF;
   if (d.prizes && !$('prizeOv').classList.contains('on')) {
     $('pzText').innerHTML = `You need <b style="color:#ffd54a">${d.std} prizes</b> (Prize 1–${d.std})<br>and <b style="color:#ffd54a">${d.mega} Mega Full House Prize${d.mega > 1 ? 's' : ''}</b> (Mega 1–${d.mega})` +
-      (d.snow ? `<br>plus the ⛄ Snowball Jackpot: <b style="color:#ffd54a">${esc(d.jackpot || 'the big one!')}</b>` : '') +
+      (d.snow ? `<br>plus the ⛄ Snowball Jackpot: <b style="color:#ffd54a">${esc(d.jackpot || JACK_DEF)}</b>` : '') +
       (d.std < needStd(d) || d.mega < needMega(d) ? `<br><span style="font-size:36px;color:#ffb4b4">Fewer prizes than wins: when a wheel is empty, it's a big cheer instead.</span>` : '') +
       `<br><span style="font-size:36px;color:#cfd8ff">Got them all wrapped and numbered?</span>`;
     $('prizeOv').classList.add('on'); return;
@@ -1435,7 +1468,7 @@ function nextPrize() {
   const n = N0();
   cur = queue.shift();
   if (!cur) return afterStage();
-  if (cur.snow) { cur.e.prize = (n && n.jackpot) || 'Snowball Jackpot'; save(); return showWin(cur, true); }
+  if (cur.snow) { cur.e.prize = (n && n.jackpot) || JACK_DEF; save(); return showWin(cur, true); }
   if (n && n.prizes) return openWheel(cur);
   showWin(cur, false);
 }
@@ -1445,9 +1478,9 @@ function showWin(item, jack) {
   $('wch').innerHTML = charSvg(p ? p.char : 'santa', p ? p.face : null);
   $('win').querySelector('h1').textContent = jack ? '⛄ JACKPOT!' : 'BINGO!';
   $('wtext').innerHTML = jack ? `<span style="color:#ffd54a">${esc(item.name)}</span> wins the Snowball Jackpot!` : `🎉 <span style="color:#ffd54a">${esc(item.name)}</span> wins ${item.stage.toUpperCase()}!`;
-  $('wtick').innerHTML = jack ? `<div class="jp">🎁 ${esc((n && n.jackpot) || 'The Snowball Jackpot!')}</div>` : '';
+  $('wtick').innerHTML = jack ? `<div class="jp">🎁 ${esc((n && n.jackpot) || JACK_DEF)}</div>` : '';
   $('wbtns').innerHTML = `<button class="btn go" data-act="prizedone">✔ Carry on</button>`;
-  crowd(true); setTimeout(() => jack && crowd(true), 1600); confetti();
+  crowd(true); setTimeout(() => jack && crowd(true, true), 1600); confetti();
   const c = $('wch').firstElementChild; if (c) c.classList.add('pop');
   if (S.settings.voice !== 'off') setTimeout(() => speak(item.name + (jack ? ' wins the Snowball Jackpot!' : ' wins ' + item.stage + '!')), 1800);
 }
@@ -1461,7 +1494,7 @@ function afterStage() {
   if (n.snow && !n.snowDone) { show('snowi'); snowPlay(); return; }
   endNight();
 }
-function endNight() { const n = N0(); if (n) { n.done = true; n.ended = Date.now(); } save(); show('nightEnd'); crowd(true); setTimeout(() => crowd(true), 1500); neConfetti(); }
+function endNight() { const n = N0(); if (n) { n.done = true; n.ended = Date.now(); } save(); show('nightEnd'); crowd(true); setTimeout(() => crowd(true, true), 1500); neConfetti(); }
 function drawNightEnd() {
   const n = S.night; if (!n) return;
   const tally = {}; n.log.forEach(e => tally[e.name] = (tally[e.name] || 0) + 1);
@@ -1626,7 +1659,7 @@ function kRoll() { const b = $('kBall'), st = $('snowi'), t0 = performance.now()
 function snowPlay() {
   const st = $('snowi'), n = N0(); kTimers.forEach(clearTimeout); kTimers = []; kParts = [];
   st.className = 'scr on'; $('kBall').style.opacity = 0; $('kBall').style.display = ''; $('kShadow').style.opacity = 0; st.querySelectorAll('.kc').forEach(c => c.classList.remove('in')); kStorm = .3;
-  $('kPrizeTxt').textContent = (n && n.jackpot) || 'The big one!';
+  $('kPrizeTxt').textContent = (n && n.jackpot) || JACK_DEF;
   $('kPill').textContent = (n && n.kind === 'pic' ? '🖼️ Full Card only' : '🏠 Full House only');
   if (!kLoopOn) requestAnimationFrame(kLoop);
   const a = ac(); if (!a) return; const t = a.currentTime + .05;
@@ -1756,6 +1789,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => { const t = e.target; if (t.classList && t.classList.contains('rng')) setVal(t.dataset.k, +t.value); });
 const ndKeep = () => { const j = $('jackIn'); if (j && ND && screen === 'night') ND.jackpot = j.value.trim(); };
+const JACK_DEF = 'Magnificent Snowball Prize';
 // hold the Settings title for 2 seconds: the elf's secret helper
 let elfHold = null;
 $('setLogo').addEventListener('pointerdown', () => { clearTimeout(elfHold); elfHold = setTimeout(() => { drawElf(); $('elf').classList.add('on'); }, 2000); });
@@ -1780,6 +1814,72 @@ function snow() {
   if (snowOn) { sc.fillStyle = '#fff'; flakes.forEach(f => { f.y += f.v; f.w += .01; f.x += Math.sin(f.w) * .4; if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; } sc.globalAlpha = .35 + f.r / 6; sc.beginPath(); sc.arc(f.x, f.y, f.r, 0, 6.29); sc.fill(); }); sc.globalAlpha = 1; }
   requestAnimationFrame(snow);
 }
+
+/* ---------------- things flying across the sky (all drawn facing LEFT; flipped to fly right) ---------------- */
+const DEER = (x, red) => `<g transform="translate(${x},0)"><g class="bob" style="animation-delay:-${(x % 7) / 10}s">
+  <ellipse cx="44" cy="62" rx="32" ry="14" fill="#8d5a35"/><ellipse cx="44" cy="66" rx="22" ry="7" fill="#b07a4f"/>
+  <g class="gallop"><rect x="20" y="70" width="6" height="26" rx="3" fill="#6e4426"/></g><g class="gallop" style="animation-delay:-.25s"><rect x="58" y="70" width="6" height="26" rx="3" fill="#6e4426"/></g>
+  <path d="M18 58 Q8 40 14 30" stroke="#8d5a35" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <ellipse cx="10" cy="28" rx="13" ry="10" fill="#8d5a35"/><circle cx="8" cy="24" r="2.4" fill="#222"/>
+  <circle cx="-2" cy="31" r="${red ? 5.5 : 3.5}" fill="${red ? '#ff2a2a' : '#3b2414'}"/>${red ? '<circle cx="-2" cy="31" r="10" fill="#ff4a4a" opacity=".35"/>' : ''}
+  <path d="M14 20 l2 -16 M16 10 l8 -6 M20 20 l8 -14 M24 12 l8 -2" stroke="#d8b37a" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M60 62 Q74 58 78 50" stroke="#b07a4f" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M26 56 Q44 70 62 56" stroke="#c62828" stroke-width="5" fill="none"/><circle cx="44" cy="68" r="4" fill="#f6c33b"/></g></g>`;
+const FLYERS = {
+  sleigh: { w: 640, h: 150, speed: 15, svg: () => `<svg width="640" height="150" viewBox="-10 -10 640 150">
+    ${DEER(0, true)}${DEER(110)}${DEER(220)}
+    <path d="M66 60 L360 82 M176 60 L360 82 M286 60 L360 82" stroke="#e0c070" stroke-width="2" fill="none"/>
+    <g class="bob" style="animation-delay:-.4s"><path d="M360 56 Q350 104 400 106 L560 106 Q600 104 604 62 L572 62 L560 40 L384 40Z" fill="#d32f2f"/>
+    <path d="M384 40 L560 40" stroke="#f6c33b" stroke-width="6"/><path d="M340 120 L600 120 Q620 120 618 104" stroke="#f6c33b" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M400 106 L392 120 M560 106 L568 120" stroke="#f6c33b" stroke-width="5"/>
+    <circle cx="470" cy="18" r="22" fill="#ffd2b0"/><path d="M448 14 Q470 -24 494 14Z" fill="#d32f2f"/><circle cx="448" cy="6" r="6" fill="#fff"/><rect x="446" y="10" width="50" height="8" rx="4" fill="#fff"/>
+    <path d="M452 26 Q470 56 488 26Z" fill="#fff"/><circle cx="462" cy="20" r="2.5" fill="#222"/><circle cx="458" cy="27" r="4" fill="#f4a0a0"/>
+    <rect x="510" y="12" width="40" height="30" rx="5" fill="#2e9a45"/><rect x="527" y="12" width="7" height="30" fill="#f6c33b"/><rect x="536" y="0" width="26" height="22" rx="4" fill="#1e88e5"/><rect x="546" y="0" width="5" height="22" fill="#fff"/></g></svg>` },
+  robin: { w: 120, h: 90, speed: 9, svg: () => `<svg width="120" height="90" viewBox="0 0 120 90"><g class="bob">
+    <ellipse cx="62" cy="50" rx="36" ry="26" fill="#7a5233"/><ellipse cx="50" cy="56" rx="22" ry="18" fill="#ef5a2a"/>
+    <path d="M96 44 L118 32 L114 52Z" fill="#6b4529"/><circle cx="34" cy="38" r="18" fill="#7a5233"/><circle cx="30" cy="36" r="3" fill="#111"/><path d="M16 40 L4 44 L16 46Z" fill="#f6b23b"/>
+    <g class="flap"><path d="M54 40 Q70 0 96 12 Q84 30 76 44Z" fill="#5d3c22"/></g></g></svg>` },
+  plane: { w: 760, h: 110, speed: 17, svg: () => `<svg width="760" height="110" viewBox="0 0 760 110"><g class="bob">
+    <path d="M10 50 Q20 34 60 34 L150 38 L178 14 L194 14 L184 42 L196 46 L184 54 L150 58 L60 62 Q20 62 10 50Z" fill="#e53935"/>
+    <path d="M70 30 L110 4 L126 4 L104 36Z M70 66 L110 92 L126 92 L104 62Z" fill="#c62828"/><circle cx="40" cy="44" r="7" fill="#bfe6ff"/><circle cx="62" cy="44" r="6" fill="#bfe6ff"/>
+    <rect x="2" y="30" width="4" height="40" rx="2" fill="#ddd" opacity=".7"/>
+    <path d="M196 48 L240 48" stroke="#eee" stroke-width="2"/>
+    <g class="wave"><rect x="240" y="26" width="510" height="48" rx="6" fill="#fff8e1" stroke="#d32f2f" stroke-width="4"/>
+    <text x="495" y="62" text-anchor="middle" font-size="34" font-weight="900" fill="#c62828" font-family="system-ui,sans-serif">🎄 MERRY CHRISTMAS! 🎄</text></g></g></svg>` },
+  geese: { w: 340, h: 170, speed: 13, svg: () => `<svg width="340" height="170" viewBox="0 0 340 170">${[[0, 80], [60, 50], [60, 110], [120, 20], [120, 140], [180, 0]].map(([x, y], i) =>
+    `<g transform="translate(${x + 20},${y})"><g class="bob" style="animation-delay:-${i * .3}s"><ellipse cx="34" cy="16" rx="26" ry="8" fill="#e8eef5"/><circle cx="6" cy="12" r="6" fill="#e8eef5"/><path d="M0 12 L-10 14 L0 16Z" fill="#f6b23b"/>
+     <g class="flap" style="animation-delay:-${i * .07}s"><path d="M24 12 Q36 -18 54 -10 Q46 4 44 14Z" fill="#cfd8e3"/></g></g></g>`).join('')}</svg>` },
+  balloon: { w: 190, h: 280, speed: 26, svg: () => `<svg width="190" height="280" viewBox="0 0 190 280"><g class="bob">
+    <path d="M95 6 C30 6 8 70 30 130 C44 166 70 186 80 200 L110 200 C120 186 146 166 160 130 C182 70 160 6 95 6Z" fill="#d32f2f"/>
+    <path d="M95 6 C66 30 62 140 80 200 L110 200 C128 140 124 30 95 6Z" fill="#2e9a45"/><path d="M95 6 C86 40 86 150 95 200 C104 150 104 40 95 6Z" fill="#f6c33b"/>
+    <path d="M82 200 L80 232 M108 200 L110 232" stroke="#6b4529" stroke-width="3"/><rect x="74" y="232" width="42" height="34" rx="5" fill="#8d5a35"/><rect x="74" y="232" width="42" height="7" fill="#6b4529"/>
+    <circle cx="86" cy="224" r="10" fill="#ffd2b0"/><path d="M76 220 Q86 196 96 220Z" fill="#2e9a45"/><circle cx="104" cy="224" r="10" fill="#ffd2b0"/><path d="M94 220 Q104 196 114 220Z" fill="#d32f2f"/></g></svg>` },
+  owl: { w: 150, h: 120, speed: 11, svg: () => `<svg width="150" height="120" viewBox="0 0 150 120"><g class="bob">
+    <ellipse cx="75" cy="66" rx="34" ry="36" fill="#b9a089"/><ellipse cx="75" cy="78" rx="22" ry="22" fill="#e9dcc8"/>
+    <circle cx="62" cy="52" r="12" fill="#fff"/><circle cx="88" cy="52" r="12" fill="#fff"/><circle cx="62" cy="52" r="6" fill="#222"/><circle cx="88" cy="52" r="6" fill="#222"/><path d="M70 60 L75 70 L80 60Z" fill="#f6b23b"/>
+    <path d="M48 26 L44 40 L58 36Z M102 26 L106 40 L92 36Z" fill="#9c826b"/><path d="M50 30 Q75 14 100 30 L96 40 Q75 30 54 40Z" fill="#d32f2f"/><circle cx="100" cy="26" r="6" fill="#fff"/>
+    <g class="flap"><path d="M44 62 Q4 30 6 64 Q22 70 44 76Z" fill="#9c826b"/></g><g class="flap" style="animation-delay:-.16s"><path d="M106 62 Q146 30 144 64 Q128 70 106 76Z" fill="#9c826b"/></g></g></svg>` },
+  bauble: { w: 160, h: 200, speed: 20, svg: () => `<svg width="160" height="200" viewBox="0 0 160 200"><g class="bob">
+    ${[[40, '#1e88e5'], [80, '#f6c33b'], [120, '#d32f2f']].map(([x, c], i) => `<g transform="translate(${x - 40},${i * 26})"><path d="M40 0 L40 40" stroke="#ccc" stroke-width="2"/><rect x="32" y="38" width="16" height="10" rx="2" fill="#d4af37"/><circle cx="40" cy="74" r="28" fill="${c}"/><ellipse cx="30" cy="62" rx="8" ry="5" fill="#fff" opacity=".5"/></g>`).join('')}
+    <ellipse cx="80" cy="-10" rx="60" ry="14" fill="#fff" opacity=".95"/><ellipse cx="60" cy="-16" rx="26" ry="14" fill="#fff"/><ellipse cx="102" cy="-14" rx="22" ry="12" fill="#fff"/></g></svg>` }
+};
+let skyT = null, skyLast = '', skyN = 0;
+function skyFly(kind) {
+  const sky = $('sky'); if (!sky || !snowOn || document.hidden) return;
+  const keys = Object.keys(FLYERS).filter(k => k !== skyLast);
+  kind = kind || (skyN % 3 === 0 ? (skyLast === 'sleigh' ? keys[Math.floor(Math.random() * keys.length)] : 'sleigh') : keys[Math.floor(Math.random() * keys.length)]);
+  skyLast = kind; skyN++;
+  const F = FLYERS[kind], right = Math.random() < .5, k = Math.min(innerWidth / 1920, innerHeight / 1080) || 1;
+  const extra = Math.max(0, (innerWidth / k - 1920) / 2) + 80;   // phones wider than 16:9 show past the stage edge
+  const y = 80 + Math.random() * (kind === 'balloon' ? 220 : 200), x0 = right ? -F.w - extra : 1920 + extra, x1 = right ? 1920 + extra : -F.w - extra;
+  const el = document.createElement('div'); el.className = 'fly'; el.innerHTML = `<div style="transform:scaleX(${right ? -1 : 1})">${F.svg()}</div>`;
+  if (kind === 'plane') { const t = el.querySelector('text'); if (t && right) t.setAttribute('transform', 'translate(990,0) scale(-1,1)'); }
+  sky.appendChild(el);
+  const dur = F.speed * 1000 * (.85 + Math.random() * .3), dy = (Math.random() - .5) * 120;
+  const an = el.animate([{ transform: `translate(${x0}px,${y}px)` }, { transform: `translate(${x1}px,${y + dy}px)` }], { duration: dur, easing: 'linear' });
+  an.onfinish = () => el.remove();
+}
+function skyLoop() { clearTimeout(skyT); skyT = setTimeout(() => { skyFly(); skyLoop(); }, 9000 + Math.random() * 12000); }
 function applyAnim() { snowOn = !!S.settings.anim; document.body.classList.toggle('still', !snowOn); }
 
 /* ---------------- fit the 1920x1080 stage to any screen ---------------- */
@@ -1787,7 +1887,7 @@ function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $('s
 addEventListener('resize', fit);
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'game' && !$('pause').classList.contains('on')) pauseOv(); });
 
-fit(); applyAnim(); snow(); clipsLoad(); show('title');
+fit(); applyAnim(); snow(); clipsLoad(); show('title'); skyLoop(); setTimeout(() => skyFly('sleigh'), 3000);
 </script>
 </body>
 </html>
