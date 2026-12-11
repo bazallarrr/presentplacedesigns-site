@@ -486,15 +486,34 @@ async function clipDel(n) {
 const clipFor = n => clipURL[n] || PRESET_VOICES[n] || null;
 let player = new Audio();
 function playClip(src) { return new Promise(res => { try { player.pause(); player = new Audio(src); player.onended = res; player.onerror = res; const p = player.play(); if (p) p.catch(res); setTimeout(res, 8000); } catch (e) { res(); } }); }
+let utter = null;   // keep a reference: Chrome drops speech whose utterance gets garbage-collected
 function speak(text) {
   return new Promise(res => {
     if (window.AndroidTTS) { try { AndroidTTS.speak(text); } catch (e) {} setTimeout(res, 600 + text.length * 70); return; }
-    if (!window.speechSynthesis) return res();
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .92; u.pitch = 1;
-      const v = speechSynthesis.getVoices().find(v => /en.GB/i.test(v.lang)); if (v) u.voice = v;
-      u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 7000); } catch (e) { res(); }
+    const ss = window.speechSynthesis; if (!ss) return res();
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    try {
+      if (ss.speaking || ss.pending) ss.cancel();
+      utter = new SpeechSynthesisUtterance(text); utter.lang = 'en-GB'; utter.rate = .92; utter.pitch = 1; utter.volume = 1;
+      const vs = ss.getVoices(); const v = vs.find(v => /en.GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) utter.voice = v;
+      utter.onend = fin; utter.onerror = fin;
+      // Chrome sometimes ignores a speak() made straight after cancel(): give it a moment
+      setTimeout(() => { try { ss.resume(); ss.speak(utter); } catch (e) { fin(); } }, 60);
+      setTimeout(fin, 600 + text.length * 90 + 1500);
+    } catch (e) { fin(); }
   });
 }
+// Phones only allow speech and sound that start from a tap, so unlock both on the very first tap.
+let unlocked = false;
+function unlockAudio() {
+  if (unlocked) return; unlocked = true;
+  try { ac(); } catch (e) {}
+  try { const ss = window.speechSynthesis; if (ss && !window.AndroidTTS) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); ss.getVoices(); } } catch (e) {}
+  try { const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); a.play().catch(() => {}); } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 async function announceNum(n) {
   const v = S.settings.voice; if (v === 'off') return;
   const clip = v === 'rec' ? clipFor(n) : null;
@@ -869,7 +888,7 @@ function drawSettings() {
    <div class="srow"><div class="k">⏱️ Auto-call</div>${seg('auto', [[0, '👆 Manual'], [6, '6 s'], [8, '8 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']])}</div>
    <div class="srow"><div class="k">🎟️ Number cards</div>${seg('cardSet', [['festive', '🎄 Festive'], ['classic', '🔢 Classic']])}</div>
    <div class="srow"><div class="k">📄 Sheets handed out</div>${seg('sheets', [[5, '5'], [8, '8'], [10, '10'], [12, '12'], [15, '15'], [20, '20']])}</div>
-   <div class="srow"><div class="k">🗣️ Caller voice</div>${seg('voice', [['rec', '🎙️ Recordings'], ['tts', '🤖 Phone voice'], ['off', '🔇 Off']])}</div>
+   <div class="srow"><div class="k">🗣️ Caller voice</div>${seg('voice', [['rec', '🎙️ Recordings'], ['tts', '🤖 Phone voice'], ['off', '🔇 Off']])}<div class="seg"><button data-act="testVoice">🔊 Test</button></div></div>
    <div class="srow"><div class="k">📣 Classic calls</div>${seg('phrases', [[true, 'On'], [false, 'Off']])}<div class="note">“Legs eleven!” from the phone voice</div></div>
    <div class="srow"><div class="k">🔔 Sound effects</div>${seg('sfx', [[true, 'On'], [false, 'Off']])}</div>
    <div class="srow"><div class="k">❄️ Snow & movement</div>${seg('anim', [[true, 'On'], [false, 'Off']])}</div>
@@ -957,6 +976,7 @@ document.addEventListener('click', async e => {
     case 'edcancel': closeEditor(); break;
     case 'edsave': saveEditor(); break;
     case 'eddelete': if (ed.i >= 0 && confirm('Remove ' + (S.players[ed.i].name) + '?')) { S.players.splice(ed.i, 1); if (S.players.length && !S.players.some(p => p.caller)) S.players[0].caller = true; save(); } closeEditor(); drawPlayers(); break;
+    case 'testVoice': { const sv = S.settings.voice; if (sv === 'off') S.settings.voice = 'tts'; announceNum(22).then(() => { S.settings.voice = sv; }); break; }
     case 'set': S.settings[t.dataset.k] = JSON.parse(t.dataset.v); save(); applyAnim(); drawSettings(); break;
     case 'vsel': vSel = +t.dataset.n; drawVoices(); { const c = clipFor(vSel); if (c) playClip(c); } break;
     case 'vplay': { const c = clipFor(vSel); if (c) playClip(c); else announceNum(vSel); break; }
