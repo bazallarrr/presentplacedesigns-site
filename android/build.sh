@@ -27,7 +27,7 @@ rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
 
 # version number follows the arcade version, so every new game is an upgrade
 VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
-APP_BUILD=2   # bump when only the app wrapper changes (no new games)
+APP_BUILD=0   # bump when only the app wrapper changes (no new games)
 CODE=$((VERSION * 100 + APP_BUILD))
 PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
