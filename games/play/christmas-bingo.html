@@ -1241,7 +1241,9 @@ const TUNES = [
 ];
 function buildTune(T) {
   const ev = []; let len = 0; const gentle = T.feel === 'gentle';
-  T.mel.split(/\s+/).filter(Boolean).forEach(tok => { const [n, d] = tok.split('/'); if (n !== 'r') ev.push([len, 'm', MIDI(n), +d]); len += +d; });
+  const mel = []; T.mel.split(/\s+/).filter(Boolean).forEach(tok => { const [n, d] = tok.split('/'); if (n !== 'r') mel.push([len, 'm', MIDI(n), +d]); len += +d; });
+  const top = Math.max(...mel.map(e => e[2])), drop = top > 72 ? 12 : 0;   // keep the tune low and warm (highest note C5 or below)
+  mel.forEach(e => { e[2] -= drop; ev.push(e); });
   T.chords.split(/\s+/).forEach((tok, i) => {
     const parts = tok.split(','), bar0 = T.pick + i * T.bar, seg = T.bar / parts.length;
     parts.forEach((sym, j) => {
@@ -1249,11 +1251,8 @@ function buildTune(T) {
       ev.push([t, 'p', c, seg]);                                                    // strings hold the chord
       ev.push([t, 'b', c.bass, Math.min(seg, 2)]);                                 // bass on the beat
       if (seg === 4) ev.push([t + 2, 'b', c.bass + 7 > 52 ? c.bass - 5 : c.bass + 7, 2]);   // and the fifth on beat 3
-      if (gentle) for (let k = 0; k < seg * 2; k++) ev.push([t + k * .5, 'a', c.tones[k % c.tones.length] + (k % 6 >= 3 ? 12 : 0), .5]);   // harp
-      else for (let k = 1; k < seg; k++) { const beat = (t + k - T.pick) % T.bar; if (T.bar === 3 || beat % 2 === 1) ev.push([t + k, 's', c, .5]); }   // piano off-beats
     });
   });
-  if (!gentle) for (let k = 0; k < len * 2; k++) ev.push([k * .5, 'j', k % 2 ? .4 : (k % 4 === 2 ? 1 : .7), 0]);   // sleigh bells
   ev.sort((x, y) => x[0] - y[0]); return { ev, len };
 }
 const mus = { on: false, ti: Math.floor(Math.random() * TUNES.length), bus: null, inp: null, duck: 1, timer: null, ev: [], i: 0, t0: 0, spb: .5, len: 0, feel: 'bright' };
@@ -1270,28 +1269,24 @@ function envG(t, peak, att, hold, rel) { const g = AC.createGain(); g.gain.setVa
 function mOsc(type, f, t, end, dest, det = 0) { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(dest); o.start(t); o.stop(end); return o; }
 function lp(f, dest, q = .7) { const x = AC.createBiquadFilter(); x.type = 'lowpass'; x.frequency.value = f; x.Q.value = q; x.connect(dest); return x; }
 function mNote(t, k, x, d) {
+  // A string section only: violins on the tune, a soft string chord underneath, cellos on the bass.
   const out = mus.inp; if (!out) return; const sec = d * mus.spb, gentle = mus.feel === 'gentle';
-  if (k === 'm') {          // melody: a warm flute-like voice with a soft bell on top
-    const f = HZ(x), hold = Math.max(.05, sec * .88 - .06);
-    const g = envG(t, gentle ? .085 : .07, .05, hold, .22); g.connect(lp(2600, out));
-    const o = mOsc('triangle', f, t, t + hold + .4, g), o2 = mOsc('sine', f * 2, t, t + hold + .4, g, 4);
-    const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 5.2; vg.gain.value = f * .004; v.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency); v.start(t + .15); v.stop(t + hold + .4);
-    const b = envG(t, gentle ? .03 : .05, .005, 0, 1.1); b.connect(out); mOsc('sine', f * 2, t, t + 1.2, b);
-  } else if (k === 'p') {   // strings: two slightly detuned saws per note, gently swelling
-    const hold = Math.max(.1, sec - .2), g = envG(t, gentle ? .022 : .016, .35, hold, .6); g.connect(lp(gentle ? 1000 : 1400, out));
-    x.tones.forEach(n => { mOsc('sawtooth', HZ(n), t, t + hold + 1.1, g, -7); mOsc('sawtooth', HZ(n), t, t + hold + 1.1, g, 7); });
-  } else if (k === 'b') {   // bass
-    const f = HZ(x), g = envG(t, gentle ? .12 : .17, .01, .05, Math.min(1.4, sec)); g.connect(lp(650, out));
-    mOsc('triangle', f, t, t + 1.6, g); mOsc('sine', f, t, t + 1.6, g);
-  } else if (k === 's') {   // piano chord on the off-beat
-    const g = envG(t, .03, .005, 0, .32); g.connect(lp(3000, out));
-    x.tones.forEach(n => { mOsc('triangle', HZ(n + 12), t, t + .4, g); mOsc('sine', HZ(n + 24), t, t + .25, g); });
-  } else if (k === 'a') {   // harp
-    const f = HZ(x + 12), g = envG(t, .045, .004, 0, 1.4); g.connect(out); mOsc('sine', f, t, t + 1.5, g); mOsc('triangle', f * 2, t, t + .5, g);
-  } else if (k === 'j') {   // sleigh bells
-    const s = AC.createBufferSource(), hp = AC.createBiquadFilter(), g = envG(t, .045 * x, .004, 0, .09);
-    s.buffer = longNoise(); hp.type = 'highpass'; hp.frequency.value = 6500; s.connect(hp).connect(g).connect(out); s.start(t, Math.random() * 2, .12);
+  if (k === 'm') {          // violins: three slightly detuned bowed voices, soft attack, slow gentle vibrato
+    const f = HZ(x), hold = Math.max(.08, sec * .92 - .05), end = t + hold + .7;
+    const g = envG(t, gentle ? .05 : .045, gentle ? .12 : .08, hold, .45), f1 = AC.createBiquadFilter();
+    f1.type = 'lowpass'; f1.frequency.value = 1700; f1.Q.value = .5; g.connect(f1); f1.connect(out);
+    const os = [-6, 0, 6].map(dt => mOsc('sawtooth', f, t, end, g, dt));
+    const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 4.6;
+    vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * .0022, t + Math.min(.5, hold));
+    v.connect(vg); os.forEach(o => vg.connect(o.frequency)); v.start(t); v.stop(end);
+  } else if (k === 'p') {   // string chord: violas and second violins, swelling in softly
+    const hold = Math.max(.1, sec - .2), g = envG(t, gentle ? .02 : .016, .4, hold, .7); g.connect(lp(gentle ? 900 : 1100, out));
+    x.tones.forEach(n => { mOsc('sawtooth', HZ(n), t, t + hold + 1.2, g, -8); mOsc('sawtooth', HZ(n), t, t + hold + 1.2, g, 8); });
+  } else if (k === 'b') {   // cellos and double bass, bowed
+    const f = HZ(x), hold = Math.max(.1, Math.min(sec, 2) - .15), g = envG(t, gentle ? .07 : .085, .09, hold, .5); g.connect(lp(480, out));
+    mOsc('sawtooth', f, t, t + hold + .8, g, -5); mOsc('sawtooth', f, t, t + hold + .8, g, 5); mOsc('sine', f / 2, t, t + hold + .8, g);
   }
+  // piano, harp and sleigh bells are left out: strings only
 }
 function musicTick() {
   const a = AC; if (!a || !mus.on) return;
@@ -1308,7 +1303,7 @@ function musicStart() {
   const a = ac(); if (!a) return;
   mus.bus = a.createGain(); mus.bus.gain.value = musicGain(); mus.bus.connect(a.destination);
   const comp = a.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3; comp.connect(mus.bus);
-  mus.inp = a.createGain(); mus.inp.connect(comp);
+  mus.inp = a.createGain(); mus.inp.gain.value = 1.45; mus.inp.connect(comp);
   const rev = a.createConvolver(), wet = a.createGain(); rev.buffer = hall(a); wet.gain.value = .32; mus.inp.connect(rev); rev.connect(wet); wet.connect(comp);
   mus.on = true; loadTune(a.currentTime + .3); musicTick(); mus.timer = setInterval(musicTick, 120);
 }
