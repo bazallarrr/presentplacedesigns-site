@@ -1238,7 +1238,8 @@ function drawIntro(now) {
     if (c.sign) { ctx.save(); ctx.translate(x, y - 34); ctx.rotate(Math.sin(t * 3 + c.ph) * .15); ctx.fillStyle = "#fff"; ctx.fillRect(-34, -14, 68, 26); ctx.fillStyle = "#C62828"; ctx.font = "900 12px system-ui"; ctx.fillText(c.sign, 0, -1); ctx.restore(); } });
   // the caller
   const cs = Math.min(1.1, H / 1000, W / 560);
-  const cx = W * .5 + Math.min(W * .22 + (W > H ? W * .14 : 0), 400), cyy = H * .78 - 190 * cs;
+  const titleBottom = by + bR * 1.45 + Math.min(44, W * .09) + 14;
+  const cx = W * .5 + Math.min(W * .22 + (W > H ? W * .14 : 0), 400), cyy = Math.max(H * .78 - 190 * cs, titleBottom + 36 + 150 * cs);
   drawCaller(cx, cyy, cs, now);
   // speech bubble
   const line = INTRO_LINES[Math.min(INTRO_LINES.length - 1, Math.floor(t / 1.6) % (INTRO_LINES.length + 1))];

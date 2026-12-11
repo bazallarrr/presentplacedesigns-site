@@ -77,4 +77,6 @@ games built in, fully offline, with no internet permission.
 - `games/manifest.webmanifest`, `games/icon-*.png`: installable app
 - `games/play/*.html`: one file per game
 - `games/IDEAS.md`: idea prompts for the child
+- `dartface/`: stand-alone Dart Face web app for iPhone/Android "Add to Home Screen", plus its privacy policy.
+  `dartface/index.html` is generated: after changing `games/play/dart-face.html`, run `python3 dartface/make.py`.
 - `android/`: Android app wrapper (`MainActivity.java`, manifest, `build.sh`); `build/` and keystores are git-ignored
