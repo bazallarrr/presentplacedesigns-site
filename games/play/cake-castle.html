@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Cake Castle</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;}
+  body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;background:#FFF4E6;color:#4A2C2A;}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;}
+  button{font:inherit;color:inherit;cursor:pointer;}
+  .hidden{display:none !important;}
+
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;z-index:10;top:0;left:0;right:0;height:var(--hudH);display:flex;align-items:center;gap:8px;
+    padding:0 calc(10px + env(safe-area-inset-right,0px)) 0 calc(10px + env(safe-area-inset-left,0px));
+    background:#4A2C2A;color:#fff;}
+  .hud .round{width:calc(var(--hudH) - 12px);height:calc(var(--hudH) - 12px);border-radius:50%;border:none;background:#fff;color:#4A2C2A;
+    font-size:calc(var(--hudH) * .4);display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none;}
+  .pill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border-radius:30px;padding:4px 12px;
+    font-weight:800;font-size:calc(var(--hudH) * .36);white-space:nowrap;}
+  .wavebox{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:0 6px;}
+  .wavebox .row{display:flex;justify-content:space-between;font-weight:800;font-size:calc(var(--hudH) * .28);white-space:nowrap;gap:8px;}
+  .wavebox .row span:last-child{color:#FFC94A;overflow:hidden;text-overflow:ellipsis;}
+  .bar{height:8px;border-radius:4px;background:rgba(255,255,255,.2);}
+  .bar div{height:8px;border-radius:4px;background:#3FB8A0;width:0;}
+  .speed{height:calc(var(--hudH) - 14px);padding:0 14px;border-radius:30px;border:none;background:#FFC94A;color:#4A2C2A;
+    font-weight:800;font-size:calc(var(--hudH) * .34);flex:none;}
+  .speed.on{background:#FF7043;color:#fff;}
+
+  /* ---------- Shop ---------- */
+  .shop{position:fixed;z-index:10;left:0;right:0;bottom:0;height:var(--shopH);display:flex;align-items:center;gap:8px;
+    padding:0 calc(10px + env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) calc(10px + env(safe-area-inset-left,0px));
+    background:#fff;border-top:4px solid #E3C9AE;overflow-x:auto;}
+  .tbtn{flex:none;width:calc(var(--shopH) * 1.02);height:calc(var(--shopH) - 12px);border-radius:16px;border:3px solid #E3C9AE;
+    background:#FFF4E6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;}
+  .tbtn canvas{position:static;width:calc(var(--shopH) * .42);height:calc(var(--shopH) * .42);}
+  .tbtn .nm{font-size:calc(var(--shopH) * .13);font-weight:800;line-height:1.05;text-align:center;}
+  .tbtn .ct{font-size:calc(var(--shopH) * .14);font-weight:800;color:#B7791F;}
+  .tbtn.sel{border-color:#E84A72;background:#FFE3EC;box-shadow:0 0 0 3px #E84A72 inset;}
+  .tbtn.poor{opacity:.45;}
+  .sep{flex:none;width:2px;height:70%;background:#E3C9AE;}
+  .hbtn{flex:none;width:calc(var(--shopH) * .7);height:calc(var(--shopH) * .7);border-radius:50%;border:4px solid #FFC94A;padding:0;
+    background:#FFF4E6 center/cover no-repeat;font-size:calc(var(--shopH) * .38);display:flex;align-items:center;justify-content:center;}
+  .hbtn.sel{border-color:#E84A72;box-shadow:0 0 0 4px #E84A72;}
+  .hbtn.used{opacity:.3;}
+  .spacer{flex:1;min-width:4px;}
+  .next{flex:none;height:calc(var(--shopH) - 16px);min-width:calc(var(--shopH) * 1.5);padding:0 14px;border-radius:22px;border:none;
+    background:#E84A72;color:#fff;box-shadow:0 5px 0 #9E1B47;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;}
+  .next b{font-size:calc(var(--shopH) * .2);}
+  .next span{font-size:calc(var(--shopH) * .14);font-weight:700;}
+  .next:disabled{background:#BCAAA4;box-shadow:0 5px 0 #8D6E63;}
+  .hint{position:fixed;z-index:11;left:50%;transform:translateX(-50%);bottom:calc(var(--shopH) + 10px);background:#4A2C2A;color:#fff;
+    padding:8px 18px;border-radius:20px;font-weight:800;font-size:18px;pointer-events:none;white-space:nowrap;}
+
+  /* ---------- Panels ---------- */
+  .panel{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:rgba(74,44,42,.55);padding:20px;text-align:center;overflow-y:auto;justify-content:flex-start;}
+  .panel > :first-child{margin-top:auto;} .panel > :last-child{margin-bottom:auto;}
+  @media (max-height:600px){ .face{width:64px;height:64px;font-size:34px;} .card{padding:16px 20px;gap:10px;} .move span{font-size:14px;} }
+  .card{background:#FFF4E6;border-radius:28px;padding:26px 30px;max-width:min(920px,96vw);box-shadow:0 10px 0 #E3C9AE;
+    display:flex;flex-direction:column;gap:14px;align-items:center;}
+  h1{margin:0;font-size:clamp(34px,7vw,72px);line-height:1;}
+  h2{margin:0;font-size:clamp(26px,4.5vw,44px);line-height:1.05;}
+  p{margin:0;font-size:clamp(17px,2.4vw,22px);line-height:1.4;}
+  .big{border:none;border-radius:40px;padding:14px 40px;font-size:clamp(22px,3.4vw,32px);font-weight:800;color:#fff;background:#E84A72;box-shadow:0 7px 0 #9E1B47;}
+  .big:active{transform:translateY(5px);box-shadow:0 2px 0 #9E1B47;}
+  .soft{border:none;border-radius:30px;padding:12px 26px;font-size:clamp(18px,2.6vw,24px);font-weight:800;background:#fff;color:#4A2C2A;box-shadow:0 5px 0 #E3C9AE;}
+  .row2{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+  .maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(900px,92vw);}
+  .map{border:none;border-radius:22px;background:#fff;box-shadow:0 6px 0 #E3C9AE;padding:0 0 12px;overflow:hidden;display:flex;flex-direction:column;gap:6px;text-align:center;}
+  .map .pic{height:90px;}
+  .map b{font-size:clamp(17px,2.4vw,24px);}
+  .map small{font-size:15px;font-weight:700;color:#6D4C41;}
+  .map.locked{opacity:.55;}
+  .stars{font-size:22px;letter-spacing:2px;color:#E0A100;}
+
+  /* upgrade side panel */
+  .side{position:fixed;z-index:30;top:var(--hudH);bottom:0;right:0;width:min(400px,92vw);background:#fff;box-shadow:-6px 0 0 #E3C9AE;
+    padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
+  .side h2{font-size:28px;}
+  .pips{display:flex;gap:6px;align-items:center;font-weight:800;}
+  .pips i{width:30px;height:10px;border-radius:5px;background:#E0E0E0;display:block;}
+  .pips i.on{background:#3FB8A0;}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .stat{background:#FFF4E6;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;text-align:left;}
+  .stat span{font-size:12px;font-weight:800;color:#8D6E63;text-transform:uppercase;letter-spacing:.05em;}
+  .stat b{font-size:22px;}
+  .stat em{font-style:normal;font-size:14px;font-weight:800;color:#2E7D6B;min-height:18px;}
+  .upg{border:none;border-radius:30px;padding:14px;font-size:22px;font-weight:800;color:#fff;background:#3FB8A0;box-shadow:0 6px 0 #24806E;}
+  .upg:disabled{background:#BCAAA4;box-shadow:0 6px 0 #8D6E63;}
+  .aim{display:flex;gap:6px;}
+  .aim button{flex:1;border:2px solid #E3C9AE;background:#fff;border-radius:20px;padding:10px 4px;font-weight:800;font-size:16px;}
+  .aim button.on{background:#4A2C2A;color:#fff;border-color:#4A2C2A;}
+  .sell{border:3px solid #C62828;color:#C62828;background:#fff;border-radius:26px;padding:10px;font-weight:800;font-size:18px;flex:1;}
+  .close{border:none;background:#F5F0EB;border-radius:26px;padding:10px;font-weight:800;font-size:18px;flex:1;}
+
+  /* boss picker */
+  .boss .card{background:#2B1D33;color:#fff;box-shadow:0 10px 0 #120B17;}
+  .faces{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;}
+  .face{width:84px;height:84px;border-radius:50%;border:4px solid rgba(255,255,255,.3);padding:0;background:#4A2C2A center/cover no-repeat;
+    font-size:44px;display:flex;align-items:center;justify-content:center;}
+  .face.on{border-color:#FFC94A;box-shadow:0 0 0 4px #FFC94A;}
+  .facecol{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:15px;}
+  .moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;}
+  .move{background:rgba(255,255,255,.08);border-radius:16px;padding:10px 12px;text-align:left;}
+  .move b{display:block;font-size:20px;color:#FFD1DC;}
+  .move span{font-size:15px;line-height:1.35;}
+  .quote{font-style:italic;color:#FFC94A;}
+</style>
+</head>
+<body style="--hudH:56px;--shopH:96px">
+<canvas id="c"></canvas>
+
+<div class="hud hidden" id="hud">
+  <a class="round" href="../index.html" aria-label="Back to arcade">🏠</a>
+  <button class="round" id="pauseBtn" aria-label="Pause">⏸</button>
+  <div class="pill">🍰 <span id="lives">20</span></div>
+  <div class="pill">🪙 <span id="coins">0</span></div>
+  <div class="wavebox">
+    <div class="row"><span id="waveTxt">Wave 1 of 10</span><span id="waveSub"></span></div>
+    <div class="bar"><div id="waveBar"></div></div>
+  </div>
+  <button class="speed" id="speedBtn">×1</button>
+</div>
+
+<div class="shop hidden" id="shop"></div>
+<div class="hint hidden" id="hint"></div>
+
+<!-- Title -->
+<div class="panel" id="title" style="background:#FFF4E6">
+  <div style="font-size:clamp(60px,12vw,110px);line-height:1">🏰🎂</div>
+  <h1>Cake Castle</h1>
+  <p>Greedy bugs want the birthday cake.<br>Build sweet towers and stop them!</p>
+  <div class="row2">
+    <button class="big" id="playBtn">Play</button>
+    <button class="soft" id="howBtn">How to play</button>
+  </div>
+  <p id="titleStars" style="font-weight:800"></p>
+</div>
+
+<!-- How to play -->
+<div class="panel hidden" id="how">
+  <div class="card" style="text-align:left;align-items:stretch">
+    <h2 style="text-align:center">How to play</h2>
+    <p>1. Tap a tower at the bottom, then tap next to the path to build it.</p>
+    <p>2. Bugs walk the path to the cake. Every bug that gets there eats a slice 🍰.</p>
+    <p>3. Stopping bugs gives you coins 🪙. Tap a tower to upgrade or sell it.</p>
+    <p>4. Each family hero can be placed once per map. They have superpowers!</p>
+    <p>5. The last wave is a family BOSS. You choose who!</p>
+    <button class="big" style="align-self:center" id="howOk">Got it!</button>
+  </div>
+</div>
+
+<!-- Map select -->
+<div class="panel hidden" id="mapsPanel" style="background:#FFF4E6">
+  <h2>Choose a map</h2>
+  <div class="maps" id="mapList"></div>
+  <button class="soft" id="mapsBack">Back</button>
+</div>
+
+<!-- Upgrade side panel -->
+<div class="side hidden" id="upgrade">
+  <div style="display:flex;gap:12px;align-items:center">
+    <canvas id="upIcon" width="120" height="120" style="position:static;width:64px;height:64px;border-radius:50%;background:#FFF4E6"></canvas>
+    <div style="text-align:left"><h2 id="upName">Tower</h2><div class="pips" id="upPips"></div></div>
+  </div>
+  <p id="upDesc" style="font-size:16px;text-align:left"></p>
+  <div class="stats" id="upStats"></div>
+  <button class="upg" id="upBtn">Upgrade</button>
+  <div style="text-align:left;font-weight:800">Aim at:</div>
+  <div class="aim" id="upAim">
+    <button data-aim="first">First</button><button data-aim="strong">Strongest</button><button data-aim="fast">Fastest</button>
+  </div>
+  <div style="flex:1"></div>
+  <div style="display:flex;gap:10px"><button class="sell" id="sellBtn">Sell</button><button class="close" id="upClose">Close</button></div>
+</div>
+
+<!-- Boss picker -->
+<div class="panel boss hidden" id="bossPanel">
+  <div class="card">
+    <p style="font-weight:800;color:#FFC94A;letter-spacing:.08em">FINAL WAVE · CHOOSE THE BOSS</p>
+    <div class="faces" id="bossFaces"></div>
+    <h2 id="bossName">Big Boss Dad</h2>
+    <p id="bossTitle" style="color:#FFD1DC;font-weight:800"></p>
+    <p class="quote" id="bossQuote"></p>
+    <div class="moves" id="bossMoves"></div>
+    <p id="bossTip" style="font-size:16px;opacity:.9"></p>
+    <button class="big" id="bossGo">Bring it on!</button>
+  </div>
+</div>
+
+<!-- Pause -->
+<div class="panel hidden" id="pausePanel">
+  <div class="card">
+    <h2>Paused</h2>
+    <div class="row2"><button class="big" id="resumeBtn">Keep going</button><button class="soft" id="quitBtn">Choose map</button></div>
+  </div>
+</div>
+
+<!-- Win / lose -->
+<div class="panel hidden" id="winPanel">
+  <div class="card">
+    <div id="winFaces" class="faces"></div>
+    <h1>The cake is safe!</h1>
+    <div class="stars" id="winStars" style="font-size:54px"></div>
+    <p class="quote" id="winQuote" style="color:#9E1B47"></p>
+    <p id="winStats" style="font-weight:800"></p>
+    <div class="row2"><button class="big" id="winNext">Next</button><button class="soft" id="winAgain">Play again</button></div>
+  </div>
+</div>
+<div class="panel hidden" id="losePanel">
+  <div class="card">
+    <h1>Oh no! 🐜🍰</h1>
+    <p>The bugs ate the cake!<br>Try new towers and upgrades. You can do it! 💪</p>
+    <p id="loseStats" style="font-weight:800"></p>
+    <div class="row2"><button class="big" id="loseAgain">Try again</button><button class="soft" id="loseMaps">Choose map</button></div>
+  </div>
+</div>
+
+<div class="panel hidden" id="rotate" style="background:#4A2C2A;color:#fff;z-index:50">
+  <div style="font-size:80px">📱↪️</div>
+  <h2>Turn your phone sideways</h2>
+</div>
+
+<script>
+/* Family faces built into this copy (empty on the public website).
+   Order: Little Sis, Dad, Big Bro, Bro. */
+const PRESET_FACES = [];
+
+// =====================================================================
+// Data
+// =====================================================================
+const PEOPLE = [
+  { key: "sis", short: "Little Sis", emoji: "👧", ring: "#F48FB1" },
+  { key: "dad", short: "Dad", emoji: "🧔", ring: "#E84A72" },
+  { key: "bigbro", short: "Big Bro", emoji: "🧑", ring: "#3FB8A0" },
+  { key: "bro", short: "Bro", emoji: "👦", ring: "#FB8C00" }
+];
+const faceImgs = PEOPLE.map((p, i) => {
+  if (!PRESET_FACES[i]) return null;
+  const im = new Image(); im.src = PRESET_FACES[i]; return im;
+});
+const faceReady = i => faceImgs[i] && faceImgs[i].complete && faceImgs[i].naturalWidth;
+
+const BOSSES = {
+  dad: { name: "Big Boss Dad", title: "The Midnight Snacker", quote: "I was only going to have a little slice...",
+    defeat: "Fine. I'll just have a biscuit.", tip: "Only the Candle Laser and heroes can see him when he tiptoes.",
+    moves: [
+      { id: "invisible", name: "Tiptoe", text: "Goes invisible for 3 seconds. Only Candle Lasers and heroes can see him." },
+      { id: "stunTowers", name: "Dad Joke", text: "So bad that nearby towers groan and stop for 2 seconds." },
+      { id: "shield", name: "Belly Bounce", text: "Shots bounce off until he's hit 10 times. It comes back!" }
+    ] },
+  sis: { name: "Boss Little Sis", title: "The Sprinkle Bandit", quote: "Sharing is caring. So give me the cake!",
+    defeat: "Okay, okay... we can share it!", tip: "Lollipop Freezers slow down her Sugar Rush.",
+    moves: [
+      { id: "speed", name: "Sugar Rush", text: "Runs twice as fast for 3 seconds." },
+      { id: "stunTowers", name: "Puppy Eyes", text: "Nearby towers feel too sorry for her to shoot for 2 seconds." },
+      { id: "hide", name: "Glitter Cloud", text: "Bugs near her hide in sparkles. Only Candle Lasers can see them." }
+    ] },
+  bigbro: { name: "Boss Big Bro", title: "The Fridge Raider", quote: "Growing lad. Need snacks.",
+    defeat: "Worth it. Got any crisps?", tip: "Spread your towers out so Big Munch only stops one.",
+    moves: [
+      { id: "stunOne", name: "Big Munch", text: "Eats the ammo of the nearest tower. It stops for 4 seconds." },
+      { id: "immuneHoney", name: "Headphones On", text: "Can't hear the Honey Trap, so honey doesn't slow him." },
+      { id: "heal", name: "Second Helping", text: "Heals once when he gets down to half health." }
+    ] },
+  bro: { name: "Boss Bro", title: "The Crumb Goblin", quote: "Five more minutes... then I eat the cake.",
+    defeat: "Fine... I'm going back to bed.", tip: "Hit him hard while he Sleeps In at the start!",
+    moves: [
+      { id: "sleepIn", name: "Sleep In", text: "Very slow at first, then suddenly super fast." },
+      { id: "dodge", name: "Controller Dash", text: "Dodges 1 in 3 shots. Candle Lasers never miss." },
+      { id: "spawn", name: "Crumb Trail", text: "Drops crumbs that turn into new ants." }
+    ] }
+};
+
+const HEROES = {
+  sis: { power: "Sugar Rush", text: "Towers near her shoot 50% faster." },
+  dad: { power: "Dad Joke", text: "Every 5s, bugs near him groan and freeze." },
+  bigbro: { power: "Big Munch", text: "Big strong hits from far away." },
+  bro: { power: "Crumb Bomb", text: "Blasts groups of bugs every few seconds." }
+};
+
+const TOWERS = {
+  cupcake: { name: "Cupcake Cannon", cost: 50, up: [60, 110], dmg: [10, 17, 28], rate: [0.7, 0.6, 0.48], range: [135, 155, 175],
+    desc: "Fires frosting blobs at one bug." },
+  lollipop: { name: "Lollipop Freezer", cost: 80, up: [70, 120], dmg: [3, 5, 7], rate: [0.9, 0.8, 0.65], range: [125, 145, 165], slow: [0.4, 0.55, 0.65],
+    desc: "Freezes bugs so they walk slowly." },
+  chilli: { name: "Chilli Flamer", cost: 120, up: [100, 170], dmg: [14, 23, 36], rate: [1.4, 1.2, 1.0], range: [90, 105, 120],
+    desc: "Fire burst hits every bug around it. Burns through armour." },
+  honey: { name: "Honey Trap", cost: 90, up: [60, 110], dmg: [3, 5, 8], range: [95, 108, 122], slow: [0.35, 0.5, 0.6],
+    desc: "Sticky puddle slows walking bugs. Moths fly over it." },
+  candle: { name: "Candle Laser", cost: 200, up: [150, 250], dmg: [45, 78, 125], rate: [1.6, 1.35, 1.1], range: [230, 265, 300],
+    desc: "Long laser. Burns through armour and sees sneaky bosses." }
+};
+const TOWER_ORDER = ["cupcake", "lollipop", "chilli", "honey", "candle"];
+
+const ENEMIES = {
+  ant: { hp: 30, speed: 55, reward: 5, r: 13, armor: 0, bite: 1 },
+  beetle: { hp: 95, speed: 32, reward: 11, r: 17, armor: 5, bite: 2 },
+  mouse: { hp: 45, speed: 92, reward: 8, r: 15, armor: 0, bite: 1 },
+  moth: { hp: 40, speed: 62, reward: 8, r: 14, armor: 0, bite: 1, flying: true }
+};
+
+const W0 = 1280, H0 = 600;
+const MAPS = [
+  { name: "Picnic Blanket", blurb: "One long path. A good start.", waves: 10, hpMult: 1, coins: 220, theme: "picnic", bossHp: 1500,
+    pts: [[-40, 120], [200, 140], [360, 300], [525, 410], [720, 230], [960, 170], [1060, 390], [1150, 440]], cake: [1195, 440] },
+  { name: "Kitchen Table", blurb: "Twisty path past the fruit bowl.", waves: 12, hpMult: 1.45, coins: 260, theme: "kitchen", bossHp: 2600,
+    pts: [[-40, 480], [180, 440], [290, 220], [500, 120], [690, 300], [580, 480], [850, 510], [1000, 270], [1140, 150]], cake: [1195, 150] },
+  { name: "Midnight Fridge", blurb: "Dark, fast and very hard.", waves: 15, hpMult: 2.4, coins: 300, theme: "fridge", bossHp: 5000,
+    pts: [[110, -40], [130, 220], [300, 500], [520, 220], [700, 470], [900, 130], [1060, 430], [1150, 300]], cake: [1200, 300] }
+];
+
+// =====================================================================
+// Setup, storage, sound
+// =====================================================================
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+let CW, CH, dpr, hudH = 56, shopH = 96, scale = 1, ox = 0, oy = 0;
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+let save = { stars: [0, 0, 0] };
+try { save = Object.assign(save, JSON.parse(store("cakeCastle") || "{}")); } catch (e) {}
+function writeSave() { store("cakeCastle", JSON.stringify(save)); }
+
+let audio;
+function tone(freq, start, len, type = "sine", vol = 0.12, slide = 1) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime + start, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.05);
+  } catch (e) {}
+}
+let sfxGate = 0;
+const sfx = {
+  pop: () => { if (sfxGate > 0) return; sfxGate = 0.05; tone(520 + Math.random() * 200, 0, 0.07, "triangle", 0.05, 0.6); },
+  freeze: () => tone(1400, 0, 0.12, "sine", 0.05, 1.3),
+  flame: () => tone(140, 0, 0.25, "sawtooth", 0.05, 0.5),
+  zap: () => tone(1800, 0, 0.15, "square", 0.04, 0.3),
+  coin: () => { tone(988, 0, 0.06, "square", 0.04); tone(1319, 0.06, 0.1, "square", 0.04); },
+  build: () => [392, 523].forEach((f, i) => tone(f, i * 0.07, 0.1, "triangle", 0.12)),
+  bite: () => tone(220, 0, 0.25, "sawtooth", 0.12, 0.5),
+  boss: () => [196, 175, 147, 131].forEach((f, i) => tone(f, i * 0.18, 0.28, "square", 0.08)),
+  power: () => [660, 880, 1100].forEach((f, i) => tone(f, i * 0.06, 0.14, "triangle", 0.12)),
+  win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.13, 0.3, "triangle", 0.16)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.2, 0.35, "triangle", 0.12))
+};
+
+// =====================================================================
+// Path maths (smooth curve through the map's points)
+// =====================================================================
+let path = [], pathLen = 0;
+function smooth(pts) {
+  const P = [pts[0], ...pts, pts[pts.length - 1]], raw = [];
+  for (let i = 1; i < P.length - 2; i++) {
+    const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]];
+    for (let t = 0; t < 1; t += 0.02) {
+      const t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      raw.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  raw.push(pts[pts.length - 1]);
+  return raw;
+}
+function buildPath(pts) {
+  const raw = smooth(pts);
+  path = []; let d = 0;
+  raw.forEach((p, i) => { if (i) d += Math.hypot(p[0] - raw[i - 1][0], p[1] - raw[i - 1][1]); path.push({ x: p[0], y: p[1], d }); });
+  pathLen = d;
+}
+function posAt(d) {
+  if (d <= 0) return path[0];
+  if (d >= pathLen) return path[path.length - 1];
+  let lo = 0, hi = path.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path[m].d < d) lo = m; else hi = m; }
+  const a = path[lo], b = path[hi], k = (d - a.d) / ((b.d - a.d) || 1);
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+function distToPath(x, y) {
+  let m = 1e9; for (let i = 0; i < path.length; i += 2) { const p = path[i]; const dd = (p.x - x) ** 2 + (p.y - y) ** 2; if (dd < m) m = dd; }
+  return Math.sqrt(m);
+}
+
+// =====================================================================
+// Game state
+// =====================================================================
+let mapIdx = 0, map = MAPS[0];
+let state = "title"; // title, build, wave, paused-ish handled by flags
+let paused = false, speed = 1;
+let lives, coins, wave, towers, enemies, shots, fx, texts, queue, spawnT, buildT, selType = null, selHero = null;
+let heroesUsed, bossKey = "dad", bossActive = false, ended = false, upTower = null, stats;
+
+function startMap(i) {
+  mapIdx = i; map = MAPS[i]; buildPath(map.pts);
+  lives = 20; coins = map.coins; wave = 0; towers = []; enemies = []; shots = []; fx = []; texts = []; queue = [];
+  spawnT = 0; buildT = 14; selType = null; selHero = null; heroesUsed = {}; bossActive = false; ended = false; upTower = null;
+  stats = { stopped: 0, time: 0 };
+  state = "build"; paused = false; speed = 1;
+  hidePanels(); $("hud").classList.remove("hidden"); $("shop").classList.remove("hidden");
+  buildShop(); resize(); updateHud();
+  showHint("Tap a tower, then tap next to the path to build it");
+}
+
+function makeWave(n) {
+  const list = [], add = (type, count, gap) => { for (let i = 0; i < count; i++) list.push({ type, gap }); };
+  if (n === map.waves) { // boss wave
+    add("mouse", 6, 0.45); list.push({ type: "boss", gap: 2.5 }); add("ant", 10, 0.5); add("beetle", 3 + mapIdx, 1);
+    return list;
+  }
+  add("ant", 5 + n * 2, Math.max(0.35, 0.6 - n * 0.015));
+  if (n >= 4) add("mouse", Math.floor(n * 0.8), 0.45);
+  if (n >= 3) add("beetle", Math.floor(n / 2), 1.0);
+  if (n >= 5 && n % 2 === 1) add("moth", 3 + Math.floor(n / 3), 0.55);
+  return list;
+}
+
+function startWave() {
+  if (state !== "build" || ended) return;
+  if (wave + 1 === map.waves && !bossChosen) { openBossPicker(); return; }
+  const early = Math.ceil(buildT);
+  if (wave > 0 && early > 1) { coins += early * 2; floatText(W0 / 2, 60, "+" + early * 2 + " early bonus", "#B7791F"); }
+  wave++; queue = makeWave(wave); spawnT = 0.5; state = "wave";
+  if (wave === map.waves) { sfx.boss(); floatText(W0 / 2, H0 / 2, BOSSES[bossKey].name + " is coming!", "#E84A72", 2.5, 44); }
+  updateHud(); updateNext();
+}
+let bossChosen = false;
+
+function spawn(type) {
+  if (type === "boss") return spawnBoss();
+  const t = ENEMIES[type], hp = t.hp * (1 + 0.22 * (wave - 1)) * map.hpMult;
+  enemies.push({ type, hp, max: hp, speed: t.speed, d: -10, r: t.r, armor: t.armor, reward: t.reward, bite: t.bite, flying: !!t.flying,
+    slow: 0, slowT: 0, stun: 0, wob: Math.random() * 6, age: 0 });
+}
+function spawnBoss() {
+  const B = BOSSES[bossKey], hp = map.bossHp;
+  const e = { type: "boss", boss: true, key: bossKey, hp, max: hp, speed: 26, d: -10, r: 36, armor: 0, reward: 300, bite: 10,
+    slow: 0, slowT: 0, stun: 0, wob: 0, age: 0, invisT: 0, hideT: 0, rushT: 0, shield: 0, healed: false, abil: {} };
+  const ids = B.moves.map(m => m.id);
+  const every = { invisible: 9, stunTowers: 10, speed: 8, hide: 9, stunOne: 7, spawn: 7, shield: 14 };
+  ids.forEach((id, i) => { if (every[id]) e.abil[id] = { t: 4 + i * 2, every: every[id], name: B.moves[i].name }; });
+  if (ids.includes("shield")) e.shield = 10;
+  enemies.push(e); bossActive = true; sfx.boss();
+}
+
+// =====================================================================
+// Towers & heroes
+// =====================================================================
+function canBuild(x, y) {
+  if (x < 30 || y < 30 || x > W0 - 30 || y > H0 - 30) return "Too close to the edge";
+  if (distToPath(x, y) < 58) return "Can't build on the path";
+  if (Math.hypot(x - map.cake[0], y - map.cake[1]) < 90) return "That's the cake!";
+  for (const t of towers) if (Math.hypot(t.x - x, t.y - y) < 58) return "Too close to another tower";
+  return null;
+}
+function place(x, y) {
+  const why = canBuild(x, y);
+  if (why) { floatText(x, y, why, "#C62828", 1.2, 22); return; }
+  if (selHero) {
+    towers.push({ hero: true, key: selHero, x, y, cd: 0, cd2: 3, stun: 0, boost: 1, lvl: 1 });
+    heroesUsed[selHero] = true; sfx.power();
+    floatText(x, y - 50, HEROES[selHero].power + "!", "#B7791F", 1.4);
+    selHero = null; buildShop(); hideHint(); return;
+  }
+  const T = TOWERS[selType];
+  if (coins < T.cost) { floatText(x, y, "Not enough coins", "#C62828", 1.2, 22); return; }
+  coins -= T.cost;
+  towers.push({ type: selType, x, y, lvl: 1, cd: 0, aim: "first", stun: 0, boost: 1, spent: T.cost });
+  sfx.build(); burst(x, y, 10, ["#FFC94A", "#fff", "#E84A72"], 160);
+  selType = null; updateHud(); buildShop(); hideHint();
+}
+const stat = (t, k) => TOWERS[t.type][k] ? TOWERS[t.type][k][t.lvl - 1] : 0;
+
+function targetable(e, src) {
+  if (e.boss && e.invisT > 0 && src !== "candle" && src !== "hero") return false;
+  if (src !== "candle") for (const b of enemies) if (b.boss && b.hideT > 0 && Math.hypot(b.x - e.x, b.y - e.y) < 115) return false;
+  return true;
+}
+function pickTarget(t, range, src) {
+  let best = null, bv = -1e9;
+  for (const e of enemies) {
+    if (e.d < 0 || !targetable(e, src)) continue;
+    if (Math.hypot(e.x - t.x, e.y - t.y) > range + e.r) continue;
+    const v = t.aim === "strong" ? e.hp : t.aim === "fast" ? e.speed * 1000 + e.d : e.d;
+    if (v > bv) { bv = v; best = e; }
+  }
+  return best;
+}
+
+function damage(e, amt, opt = {}) {
+  if (e.dead) return;
+  if (e.boss && e.shield > 0 && !opt.beam && !opt.tick) { e.shield--; if (Math.random() < 0.3) floatText(e.x, e.y - 50, "Boing!", "#fff", 0.6, 20); return; }
+  if (e.boss && BOSSES[e.key].moves.some(m => m.id === "dodge") && !opt.beam && !opt.tick && Math.random() < 0.33) {
+    floatText(e.x, e.y - 50, "Missed!", "#FFC94A", 0.6, 20); return;
+  }
+  if (!opt.pierce && !opt.tick) amt = Math.max(1, amt - e.armor);
+  e.hp -= amt;
+  if (e.boss && !e.healed && BOSSES[e.key].moves.some(m => m.id === "heal") && e.hp < e.max * 0.5) {
+    e.healed = true; e.hp = e.max * 0.8; floatText(e.x, e.y - 60, "Second Helping!", "#3FB8A0", 1.6, 30); sfx.power();
+  }
+  if (e.hp <= 0) kill(e);
+}
+function kill(e) {
+  e.dead = true; coins += e.reward; stats.stopped++;
+  burst(e.x, e.y, e.boss ? 60 : 10, e.boss ? ["#E84A72", "#FFC94A", "#3FB8A0", "#fff"] : ["#8D6E63", "#FFC94A", "#fff"], e.boss ? 420 : 200);
+  if (e.reward >= 10) floatText(e.x, e.y - 10, "+" + e.reward, "#B7791F", 0.8, 20);
+  sfx.pop(); if (e.boss) { sfx.win(); bossActive = false; setTimeout(() => winMap(), 1500); }
+  updateHud();
+}
+
+function fireTower(t, dt) {
+  if (t.stun > 0) { t.stun -= dt; return; }
+  if (t.hero) return heroAct(t, dt);
+  const T = TOWERS[t.type];
+  if (t.type === "honey") { // continuous puddle
+    const r = stat(t, "range"), sl = stat(t, "slow"), dps = stat(t, "dmg");
+    for (const e of enemies) {
+      if (e.flying || e.d < 0 || Math.hypot(e.x - t.x, e.y - t.y) > r) continue;
+      if (e.boss && BOSSES[e.key].moves.some(m => m.id === "immuneHoney")) continue;
+      if (sl > e.slow || e.slowT < 0.15) { e.slow = Math.max(e.slow * (e.slowT > 0 ? 1 : 0), sl); e.slowT = 0.15; }
+      damage(e, dps * dt, { tick: true });
+    }
+    return;
+  }
+  t.cd -= dt * t.boost;
+  if (t.cd > 0) return;
+  const range = stat(t, "range");
+  if (t.type === "chilli") {
+    const hits = enemies.filter(e => e.d >= 0 && targetable(e, "chilli") && Math.hypot(e.x - t.x, e.y - t.y) < range + e.r);
+    if (!hits.length) return;
+    t.cd = stat(t, "rate");
+    hits.forEach(e => damage(e, stat(t, "dmg"), { pierce: true }));
+    fx.push({ ring: true, x: t.x, y: t.y, r: 10, max: range, life: 0.35, c: "#FF7043" }); sfx.flame();
+    return;
+  }
+  const e = pickTarget(t, range, t.type);
+  if (!e) return;
+  t.cd = stat(t, "rate");
+  if (t.type === "candle") {
+    damage(e, stat(t, "dmg"), { pierce: true, beam: true });
+    fx.push({ beam: true, x: t.x, y: t.y - 14, x2: e.x, y2: e.y, life: 0.15 }); sfx.zap();
+  } else {
+    shots.push({ x: t.x, y: t.y - 10, e, sp: 520, dmg: stat(t, "dmg"), kind: t.type, slow: stat(t, "slow"), lvl: t.lvl });
+    if (t.type === "lollipop") sfx.freeze(); else sfx.pop();
+  }
+}
+function heroAct(t, dt) {
+  t.cd -= dt; t.cd2 -= dt;
+  if (t.key === "sis") {
+    if (t.cd <= 0) { const e = pickTarget(t, 140, "hero"); if (e) { t.cd = 0.5; shots.push({ x: t.x, y: t.y, e, sp: 560, dmg: 9, kind: "hero", c: "#F48FB1" }); } }
+  } else if (t.key === "dad") {
+    if (t.cd <= 0) { const e = pickTarget(t, 140, "hero"); if (e) { t.cd = 0.6; shots.push({ x: t.x, y: t.y, e, sp: 560, dmg: 12, kind: "hero", c: "#E84A72" }); } }
+    if (t.cd2 <= 0) {
+      const near = enemies.filter(e => Math.hypot(e.x - t.x, e.y - t.y) < 150);
+      if (near.length) {
+        t.cd2 = 5; near.forEach(e => e.stun = Math.max(e.stun, e.boss ? 0.5 : 1.3));
+        floatText(t.x, t.y - 60, "Dad joke! (groan)", "#4A2C2A", 1.3, 22);
+        fx.push({ ring: true, x: t.x, y: t.y, r: 10, max: 150, life: 0.5, c: "#B39DDB" }); sfx.power();
+      }
+    }
+  } else if (t.key === "bigbro") {
+    if (t.cd <= 0) { const e = pickTarget({ x: t.x, y: t.y, aim: "strong" }, 175, "hero"); if (e) { t.cd = 1.0; shots.push({ x: t.x, y: t.y, e, sp: 620, dmg: 48, kind: "hero", c: "#3FB8A0", big: true }); } }
+  } else if (t.key === "bro") {
+    if (t.cd2 <= 0) {
+      const near = enemies.filter(e => e.d >= 0 && Math.hypot(e.x - t.x, e.y - t.y) < 125);
+      if (near.length) {
+        t.cd2 = 2.5; near.forEach(e => damage(e, 30));
+        fx.push({ ring: true, x: t.x, y: t.y, r: 10, max: 125, life: 0.4, c: "#FB8C00" });
+        burst(t.x, t.y, 14, ["#D7A86E", "#8D6E63"], 260); sfx.flame();
+      }
+    }
+  }
+}
+
+// =====================================================================
+// Update
+// =====================================================================
+function update(dt) {
+  stats.time += dt;
+  if (state === "build" && wave > 0) {
+    buildT -= dt;
+    if (buildT <= 0 && !(wave + 1 === map.waves && !bossChosen)) startWave();
+    else if (buildT <= 0) openBossPicker();
+  }
+  if (state === "wave") {
+    if (queue.length) {
+      spawnT -= dt;
+      if (spawnT <= 0) { const q = queue.shift(); spawn(q.type); spawnT = q.gap; }
+    } else if (!enemies.length && !ended && wave < map.waves) {
+      // wave cleared
+      const bonus = 25 + wave * 5; coins += bonus; sfx.coin();
+      floatText(W0 / 2, 140, "Wave " + wave + " done! +" + bonus, "#2E7D6B", 1.6, 30);
+      state = "build"; buildT = wave + 1 === map.waves ? 20 : 12; updateHud();
+    }
+  }
+
+  // sister's sugar rush boost
+  towers.forEach(t => t.boost = 1);
+  towers.filter(h => h.hero && h.key === "sis").forEach(h => towers.forEach(t => { if (!t.hero && Math.hypot(t.x - h.x, t.y - h.y) < 155) t.boost = 1.5; }));
+
+  // enemies move
+  for (const e of enemies) {
+    e.age += dt;
+    if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 0; }
+    if (e.stun > 0) e.stun -= dt;
+    let sp = e.speed * (1 - e.slow);
+    if (e.stun > 0) sp = 0;
+    if (e.boss) { sp *= bossSpeedMult(e); updateBoss(e, dt); }
+    e.d += sp * dt;
+    const p = posAt(e.d); e.x = p.x; e.y = p.y;
+    if (e.flying) e.y += Math.sin(e.age * 4 + e.wob) * 10;
+    if (e.d >= pathLen) {
+      e.dead = true; e.escaped = true; lives -= e.bite; sfx.bite(); shake = 0.3;
+      floatText(map.cake[0], map.cake[1] - 70, "-" + e.bite + " slice" + (e.bite > 1 ? "s" : ""), "#C62828", 1, 26);
+      if (e.boss) bossActive = false;
+      updateHud();
+      if (lives <= 0) { loseMap(); return; }
+    }
+  }
+  enemies = enemies.filter(e => !e.dead);
+  if (state === "wave" && wave >= map.waves && !queue.length && !enemies.length && !ended && !bossActive) winMap();
+
+  towers.forEach(t => fireTower(t, dt));
+
+  // shots
+  for (const s of shots) {
+    if (s.e.dead) { s.done = true; continue; }
+    const dx = s.e.x - s.x, dy = s.e.y - s.y, dist = Math.hypot(dx, dy), step = s.sp * dt;
+    if (dist <= step + s.e.r * 0.5) {
+      s.done = true;
+      if (s.kind === "lollipop") {
+        s.e.slow = Math.max(s.e.slow, s.slow); s.e.slowT = 1.5;
+        burst(s.e.x, s.e.y, 5, ["#B3E5FC", "#fff"], 100);
+      }
+      damage(s.e, s.dmg);
+    } else { s.x += dx / dist * step; s.y += dy / dist * step; }
+  }
+  shots = shots.filter(s => !s.done);
+}
+
+function bossSpeedMult(e) {
+  let m = 1;
+  if (e.rushT > 0) m *= 2;
+  if (BOSSES[e.key].moves.some(x => x.id === "sleepIn")) m *= e.age < 14 ? 0.45 : 1.8;
+  return m;
+}
+function updateBoss(e, dt) {
+  e.invisT = Math.max(0, e.invisT - dt); e.hideT = Math.max(0, e.hideT - dt); e.rushT = Math.max(0, e.rushT - dt);
+  if (e.d < 20) return;
+  for (const id in e.abil) {
+    const a = e.abil[id]; a.t -= dt; if (a.t > 0) continue; a.t = a.every;
+    if (id === "invisible") { e.invisT = 3; say(e, a.name + "..."); }
+    if (id === "stunTowers") {
+      const hit = towers.filter(t => Math.hypot(t.x - e.x, t.y - e.y) < 190);
+      if (!hit.length) { a.t = 1; continue; }
+      hit.forEach(t => { t.stun = 2; texts.push({ x: t.x, y: t.y - 40, txt: "zzz", c: "#7E57C2", life: 2, max: 2, size: 20 }); });
+      say(e, a.name + "!");
+    }
+    if (id === "shield") { if (e.shield <= 0) { e.shield = 10; say(e, a.name + "!"); } }
+    if (id === "speed") { e.rushT = 3; say(e, a.name + "!"); }
+    if (id === "hide") { e.hideT = 3; say(e, a.name + "!"); }
+    if (id === "stunOne") {
+      let best = null, bd = 1e9; towers.forEach(t => { const d = Math.hypot(t.x - e.x, t.y - e.y); if (d < bd && !t.hero) { bd = d; best = t; } });
+      if (best && bd < 320) { best.stun = 4; say(e, a.name + "!"); texts.push({ x: best.x, y: best.y - 40, txt: "nom nom", c: "#3FB8A0", life: 2, max: 2, size: 20 }); }
+      else a.t = 1;
+    }
+    if (id === "spawn") {
+      for (let k = 0; k < 3; k++) { spawn("ant"); const n = enemies[enemies.length - 1]; n.d = Math.max(0, e.d - 20 - k * 18); }
+      say(e, a.name + "!");
+    }
+  }
+}
+function say(e, txt) { floatText(e.x, e.y - 80, txt, "#fff", 1.6, 28, true); sfx.power(); }
+
+// =====================================================================
+// Effects
+// =====================================================================
+let shake = 0;
+function burst(x, y, n, cols, spd = 200) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = spd * (0.4 + Math.random() * 0.8);
+    fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.3, max: 0.8, c: cols[i % cols.length], r: 3 + Math.random() * 4 });
+  }
+}
+function floatText(x, y, txt, c = "#4A2C2A", life = 1, size = 24, dark = false) { texts.push({ x, y, txt, c, life, max: life, size, dark }); }
+
+// =====================================================================
+// Drawing
+// =====================================================================
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  CW = innerWidth; CH = innerHeight;
+  const small = Math.min(CW, CH) < 520;
+  hudH = small ? 44 : 56; shopH = small ? 72 : Math.min(104, Math.max(80, CH * 0.12));
+  document.body.style.setProperty("--hudH", hudH + "px");
+  document.body.style.setProperty("--shopH", shopH + "px");
+  cv.width = CW * dpr; cv.height = CH * dpr;
+  const playing = !$("hud").classList.contains("hidden");
+  const top = playing ? hudH : 0, bot = playing ? shopH : 0, avail = CH - top - bot;
+  scale = Math.min(CW / W0, avail / H0); ox = (CW - W0 * scale) / 2; oy = top + (avail - H0 * scale) / 2;
+  $("rotate").classList.toggle("hidden", !(CH > CW && CW < 700));
+  buildShop();
+}
+addEventListener("resize", resize);
+
+const THEMES = {
+  picnic: { out: "#F8D9E2", ground: "#FDEFF3", check: "rgba(232,74,114,0.16)" },
+  kitchen: { out: "#C9A27E", ground: "#E9CFA8", check: null },
+  fridge: { out: "#1E1626", ground: "#2E2638", check: null }
+};
+function drawGround(t) {
+  const th = THEMES[map.theme];
+  ctx.fillStyle = th.ground; ctx.fillRect(0, 0, W0, H0);
+  if (map.theme === "picnic") {
+    ctx.fillStyle = th.check;
+    for (let x = 0; x < W0; x += 72) ctx.fillRect(x, 0, 36, H0);
+    for (let y = 0; y < H0; y += 72) ctx.fillRect(0, y, W0, 36);
+    // picnic things
+    plate(1180, 90); strawberries(70, 520); juice(330, 520); napkin(640, 70); grapes(800, 540);
+  } else if (map.theme === "kitchen") {
+    ctx.strokeStyle = "rgba(120,80,50,0.25)"; ctx.lineWidth = 3;
+    for (let y = 40; y < H0; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(400, y + 10, 800, y - 10, W0, y); ctx.stroke(); }
+    fruitBowl(820, 330); plate(150, 110); juice(1080, 520); strawberries(420, 560);
+  } else {
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    for (let x = 0; x < W0; x += 80) for (let y = 0; y < H0; y += 80) if (((x + y) / 80) % 2 === 0) ctx.fillRect(x, y, 80, 80);
+    const g = ctx.createRadialGradient(640, -40, 40, 640, -40, 700);
+    g.addColorStop(0, "rgba(255,236,179,0.35)"); g.addColorStop(1, "rgba(255,236,179,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W0, H0);
+    jar(330, 110); jar(900, 520); plate(650, 80);
+  }
+}
+function plate(x, y) {
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#E3C9AE"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(x, y, 58, 52, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#F6D7A7"; ctx.beginPath(); ctx.moveTo(x - 30, y + 16); ctx.lineTo(x + 28, y + 16); ctx.lineTo(x - 2, y - 32); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#81C784"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 22, y + 10); ctx.lineTo(x + 20, y + 10); ctx.stroke();
+}
+function strawberries(x, y) {
+  [[0, 0], [40, 20]].forEach(([a, b]) => {
+    ctx.fillStyle = "#E53935"; ctx.beginPath(); ctx.ellipse(x + a, y + b, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#43A047"; ctx.beginPath(); ctx.moveTo(x + a - 9, y + b - 16); ctx.lineTo(x + a, y + b - 26); ctx.lineTo(x + a + 9, y + b - 16); ctx.fill();
+  });
+}
+function juice(x, y) {
+  ctx.fillStyle = "#FFB74D"; ctx.fillRect(x - 22, y - 32, 44, 62);
+  ctx.fillStyle = "#FFF3E0"; ctx.fillRect(x - 16, y - 14, 32, 22);
+  ctx.strokeStyle = "#4FC3F7"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x + 10, y - 32); ctx.lineTo(x + 18, y - 60); ctx.stroke();
+}
+function napkin(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.2);
+  ctx.fillStyle = "#fff"; ctx.fillRect(-44, -40, 88, 80);
+  ctx.strokeStyle = "#3FB8A0"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-44, -18); ctx.lineTo(44, -18); ctx.moveTo(-44, 18); ctx.lineTo(44, 18); ctx.stroke();
+  ctx.restore();
+}
+function grapes(x, y) {
+  ctx.fillStyle = "#8E6CC7";
+  [[0, 0], [22, 0], [11, 18], [-11, 18], [33, 18], [0, 36], [22, 36]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(x + a, y - 40 + b, 11, 0, Math.PI * 2); ctx.fill(); });
+}
+function fruitBowl(x, y) {
+  ctx.fillStyle = "#FFCA28"; ctx.beginPath(); ctx.arc(x - 20, y - 10, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#E53935"; ctx.beginPath(); ctx.arc(x + 18, y - 14, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#66BB6A"; ctx.beginPath(); ctx.arc(x, y - 28, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#4FC3F7"; ctx.beginPath(); ctx.ellipse(x, y, 62, 28, 0, 0, Math.PI); ctx.fill();
+}
+function jar(x, y) {
+  ctx.fillStyle = "rgba(255,193,7,0.7)"; ctx.fillRect(x - 28, y - 30, 56, 64);
+  ctx.fillStyle = "#E84A72"; ctx.fillRect(x - 32, y - 42, 64, 16);
+}
+function drawPath() {
+  const line = () => { ctx.beginPath(); path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); };
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  line(); ctx.strokeStyle = "#6D3F2A"; ctx.lineWidth = 76; ctx.stroke();
+  line(); ctx.strokeStyle = "#C9A27E"; ctx.lineWidth = 68; ctx.stroke();
+  line(); ctx.strokeStyle = map.theme === "fridge" ? "#EDE3F2" : "#F6E3C9"; ctx.lineWidth = 58; ctx.stroke();
+  ["#E84A72", "#3FB8A0", "#FFC94A"].forEach((c, i) => {
+    ctx.setLineDash([10, 60]); ctx.lineDashOffset = -i * 23; line(); ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.stroke();
+  });
+  ctx.setLineDash([]);
+}
+function drawCake(t) {
+  const [x, y] = map.cake, hurt = lives / 20;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(0, 50, 70, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#E84A72"; rr(-60, 0, 120, 50, 12); ctx.fill();
+  ctx.fillStyle = "#fff"; rr(-60, -4, 120, 16, 8); ctx.fill();
+  ctx.fillStyle = "#8B5A3C"; rr(-36, -46, 72, 46, 10); ctx.fill();
+  ctx.fillStyle = "#fff"; rr(-36, -50, 72, 14, 7); ctx.fill();
+  ctx.fillStyle = "#B39DDB"; ctx.fillRect(-4, -78, 8, 28);
+  ctx.fillStyle = "#FFB300"; ctx.beginPath(); ctx.ellipse(0, -86 + Math.sin(t * 10) * 1.5, 6, 10, 0, 0, Math.PI * 2); ctx.fill();
+  if (hurt < 1) { // bites taken out
+    ctx.fillStyle = THEMES[map.theme].ground;
+    const bites = Math.min(6, Math.ceil((1 - hurt) * 6));
+    for (let i = 0; i < bites; i++) { ctx.beginPath(); ctx.arc(60 - (i % 3) * 8, 10 + i * 7, 12, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+// Tower pictures, drawn in a 40×40 box
+function glyph(g, type, x, y, size) {
+  g.save(); g.translate(x - size / 2, y - size / 2); g.scale(size / 40, size / 40);
+  const P = (d, c) => { g.fillStyle = c; g.fill(new Path2D(d)); };
+  const C = (cx, cy, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); };
+  if (type === "cupcake") { P("M10 22 L14 36 H26 L30 22 Z", "#8B5A3C"); C(20, 18, 10, "#F48FB1"); C(20, 7, 3, "#E84A72"); }
+  if (type === "lollipop") { g.fillStyle = "#8D6E63"; g.fillRect(18.5, 22, 3, 16); C(20, 14, 11, "#4FC3F7"); g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.beginPath(); g.arc(20, 14, 5, Math.PI, Math.PI * 2.5); g.stroke(); }
+  if (type === "chilli") { P("M8 32 Q12 12 30 10 Q34 12 30 16 Q18 18 12 34 Z", "#E53935"); g.strokeStyle = "#43A047"; g.lineWidth = 3; g.beginPath(); g.moveTo(28, 11); g.lineTo(32, 5); g.stroke(); }
+  if (type === "honey") { P("M10 16 H30 L28 34 Q20 38 12 34 Z", "#FFB300"); g.fillStyle = "#8D6E63"; g.fillRect(11, 10, 18, 6); }
+  if (type === "candle") { g.fillStyle = "#B39DDB"; g.fillRect(15, 16, 10, 20); P("M20 4 Q25 11 20 15 Q15 11 20 4Z", "#FFB300"); }
+  g.restore();
+}
+function drawFace(g, idx, x, y, r, ring) {
+  g.save();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "#FFF4E6"; g.fill();
+  if (faceReady(idx)) {
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+    const im = faceImgs[idx], s = Math.min(im.naturalWidth, im.naturalHeight);
+    g.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, x - r, y - r, r * 2, r * 2);
+    g.restore();
+  } else {
+    g.font = (r * 1.3) + "px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(PEOPLE[idx].emoji, x, y + r * 0.08);
+  }
+  g.lineWidth = Math.max(3, r * 0.14); g.strokeStyle = ring; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+const personIdx = key => PEOPLE.findIndex(p => p.key === key);
+
+function drawTower(t, time) {
+  if (t.hero) {
+    const i = personIdx(t.key), bob = Math.sin(time * 3 + t.x) * 2;
+    ctx.fillStyle = "rgba(255,201,74,0.25)"; ctx.beginPath(); ctx.arc(t.x, t.y, 40, 0, Math.PI * 2); ctx.fill();
+    drawFace(ctx, i, t.x, t.y + bob, 30, "#FFC94A");
+    if (t.stun > 0) { ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#7E57C2"; ctx.textAlign = "center"; ctx.fillText("zzz", t.x + 26, t.y - 30); }
+    return;
+  }
+  if (t.type === "honey") {
+    ctx.fillStyle = "rgba(255,179,0,0.18)"; ctx.beginPath(); ctx.arc(t.x, t.y, stat(t, "range"), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(0,0,0,0.15)"; ctx.beginPath(); ctx.ellipse(t.x, t.y + 26, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = t.stun > 0 ? "#D7CCC8" : "#fff"; ctx.beginPath(); ctx.arc(t.x, t.y, 28, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = t === upTower ? "#FFC94A" : "#E3C9AE"; ctx.lineWidth = t === upTower ? 6 : 4; ctx.stroke();
+  glyph(ctx, t.type, t.x, t.y, 42);
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = i < t.lvl ? "#3FB8A0" : "rgba(0,0,0,0.15)"; rr(t.x - 19 + i * 13, t.y + 31, 11, 5, 2); ctx.fill(); }
+  if (t.boost > 1) { ctx.fillStyle = "#F48FB1"; ctx.beginPath(); ctx.arc(t.x + 22, t.y - 22, 6, 0, Math.PI * 2); ctx.fill(); }
+}
+
+function drawEnemy(e, time) {
+  if (e.d < 0) return;
+  if (e.boss) return drawBoss(e, time);
+  const hidden = !targetable(e, "cupcake");
+  ctx.save(); if (hidden) ctx.globalAlpha = 0.35;
+  const x = e.x, y = e.y, w = Math.sin(time * 14 + e.wob) * 2;
+  if (e.type === "ant") {
+    ctx.fillStyle = "#3E2723";
+    [[-11, 0, 7], [0, 0, 5], [10, 0, 8]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(x + a, y + b + w * 0.3, r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.strokeStyle = "#3E2723"; ctx.lineWidth = 2;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x + k * 5, y); ctx.lineTo(x + k * 7, y + 9 + w); ctx.stroke(); }
+  } else if (e.type === "beetle") {
+    ctx.fillStyle = "#2E7D32"; ctx.beginPath(); ctx.ellipse(x, y, 17, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#1B5E20"; ctx.lineWidth = 3; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x, y + 18); ctx.stroke();
+    ctx.fillStyle = "#1B5E20"; ctx.beginPath(); ctx.arc(x, y - 20, 7, 0, Math.PI * 2); ctx.fill();
+  } else if (e.type === "mouse") {
+    ctx.fillStyle = "#9E9E9E"; ctx.beginPath(); ctx.ellipse(x, y, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#BDBDBD"; ctx.beginPath(); ctx.arc(x + 12, y - 9, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#212121"; ctx.beginPath(); ctx.arc(x + 15, y - 2, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#F48FB1"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 18, y); ctx.quadraticCurveTo(x - 28, y - 10 + w, x - 32, y + 2); ctx.stroke();
+    if (bossActive) { ctx.strokeStyle = "#CFD8DC"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 4, y - 14); ctx.lineTo(x + 6, y - 26); ctx.stroke(); }
+  } else if (e.type === "moth") {
+    const f = Math.abs(Math.sin(time * 18 + e.wob));
+    ctx.fillStyle = "#CE93D8";
+    ctx.beginPath(); ctx.ellipse(x - 10, y, 12 * f + 3, 14, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 10, y, 12 * f + 3, 14, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#6A1B9A"; rr(x - 3, y - 10, 6, 20, 3); ctx.fill();
+  }
+  if (e.slowT > 0 && e.slow > 0) { ctx.fillStyle = "rgba(129,212,250,0.45)"; ctx.beginPath(); ctx.arc(x, y, e.r + 4, 0, Math.PI * 2); ctx.fill(); }
+  if (e.stun > 0) { ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#7E57C2"; ctx.textAlign = "center"; ctx.fillText("?!", x, y - e.r - 12); }
+  if (e.hp < e.max) {
+    ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(x - 16, y - e.r - 10, 32, 5);
+    ctx.fillStyle = e.hp / e.max > 0.4 ? "#43A047" : "#F9A825"; ctx.fillRect(x - 16, y - e.r - 10, 32 * e.hp / e.max, 5);
+  }
+  ctx.restore();
+}
+
+function drawBoss(e, time) {
+  const i = personIdx(e.key), ring = PEOPLE[i].ring;
+  const bob = Math.sin(time * 4) * 6, tilt = Math.sin(time * 3) * 0.08, x = e.x, y = e.y - 20;
+  ctx.save();
+  if (e.invisT > 0) ctx.globalAlpha = 0.22 + Math.sin(time * 20) * 0.08;
+  // glow
+  const g = ctx.createRadialGradient(x, y, 10, x, y, 80);
+  g.addColorStop(0, ring + "AA"); g.addColorStop(1, ring + "00");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 80 + Math.sin(time * 4) * 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x, e.y + 22, 34 - bob, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(x, y + bob); ctx.rotate(tilt);
+  // fork
+  ctx.save(); ctx.translate(40, 10); ctx.rotate(0.3 + Math.sin(time * 6) * 0.35);
+  ctx.fillStyle = "#90A4AE"; ctx.fillRect(-3, -10, 6, 50);
+  ctx.fillStyle = "#CFD8DC"; ctx.fillRect(-11, -16, 22, 8); for (let k = 0; k < 4; k++) ctx.fillRect(-11 + k * 6, -36, 4, 22);
+  ctx.restore();
+  drawFace(ctx, i, 0, 0, 36, ring);
+  // chef hat
+  ctx.save(); ctx.translate(0, -36); ctx.rotate(Math.sin(time * 5) * 0.1);
+  ctx.fillStyle = "#fff"; ctx.fillRect(-22, -10, 44, 12);
+  [[-16, -18, 13], [0, -24, 16], [16, -18, 13]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(a, b, r, 0, Math.PI * 2); ctx.fill(); });
+  ctx.restore();
+  if (e.shield > 0) { ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 4; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  if (e.rushT > 0) { ctx.strokeStyle = "#F48FB1"; ctx.lineWidth = 4; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-50 - k * 10, -10 + k * 10); ctx.lineTo(-70 - k * 10, -10 + k * 10); ctx.stroke(); } }
+  ctx.restore();
+  if (e.hideT > 0) { // glitter cloud
+    for (let k = 0; k < 14; k++) {
+      const a = time * 2 + k, r = 60 + (k % 4) * 14;
+      ctx.fillStyle = ["#F48FB1", "#FFC94A", "#B39DDB", "#fff"][k % 4];
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+function drawBossBar() {
+  const e = enemies.find(x => x.boss); if (!e) return;
+  const B = BOSSES[e.key], w = Math.min(520, W0 * 0.5), x = (W0 - w) / 2, y = 18;
+  ctx.fillStyle = "rgba(43,29,51,0.85)"; rr(x - 14, y - 6, w + 28, 50, 16); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.2)"; rr(x, y + 20, w, 14, 7); ctx.fill();
+  ctx.fillStyle = PEOPLE[personIdx(e.key)].ring; rr(x, y + 20, w * Math.max(0, e.hp) / e.max, 14, 7); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px 'Trebuchet MS',sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(B.name + " · " + B.title + (e.shield > 0 ? "  (shield " + e.shield + ")" : ""), W0 / 2, y + 13);
+}
+
+function draw(time, dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const th = THEMES[map.theme];
+  ctx.fillStyle = state === "title" ? "#FFF4E6" : th.out; ctx.fillRect(0, 0, CW, CH);
+  if (state === "title" || !path.length) return;
+  let sx = 0, sy = 0; if (shake > 0) { shake -= dt; sx = (Math.random() - 0.5) * 10; sy = (Math.random() - 0.5) * 10; }
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (ox + sx), dpr * (oy + sy));
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W0, H0); ctx.clip();
+  drawGround(time); drawPath(); drawCake(time);
+  towers.filter(t => t.type === "honey").forEach(t => drawTower(t, time));
+  if (upTower) { ctx.strokeStyle = "rgba(74,44,42,0.5)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(upTower.x, upTower.y, upTower.hero ? 150 : stat(upTower, "range"), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  if (ghost && ghost.life > 0) {
+    ghost.life -= dt;
+    ctx.fillStyle = ghost.ok ? "rgba(63,184,160,0.2)" : "rgba(198,40,40,0.25)";
+    ctx.beginPath(); ctx.arc(ghost.x, ghost.y, ghost.r, 0, Math.PI * 2); ctx.fill();
+  }
+  enemies.filter(e => !e.boss).forEach(e => drawEnemy(e, time));
+  towers.filter(t => t.type !== "honey").forEach(t => drawTower(t, time));
+  enemies.filter(e => e.boss).forEach(e => drawEnemy(e, time));
+  shots.forEach(s => {
+    ctx.fillStyle = s.kind === "lollipop" ? "#4FC3F7" : s.kind === "hero" ? s.c : "#F48FB1";
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.big ? 11 : s.kind === "cupcake" ? 6 + s.lvl : 7, 0, Math.PI * 2); ctx.fill();
+    if (s.kind === "cupcake") { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s.x - 2, s.y - 2, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  });
+  fx.forEach(p => {
+    p.life -= dt;
+    if (p.beam) { ctx.strokeStyle = "rgba(179,157,219," + Math.max(0, p.life / 0.15) + ")"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x2, p.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255," + Math.max(0, p.life / 0.15) + ")"; ctx.lineWidth = 3; ctx.stroke(); return; }
+    if (p.ring) { p.full = p.full || p.life + dt; const k = Math.min(1, Math.max(0, 1 - p.life / p.full));
+      ctx.strokeStyle = p.c; ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.full)); ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.r + (p.max - p.r) * k), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; return; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.95; p.vy *= 0.95;
+    ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  });
+  fx = fx.filter(p => p.life > 0);
+  texts.forEach(t => {
+    t.life -= dt; t.y -= 30 * dt;
+    ctx.globalAlpha = Math.max(0, Math.min(1, t.life / t.max * 2));
+    ctx.font = "bold " + t.size + "px 'Trebuchet MS',sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 5; ctx.strokeStyle = t.dark || t.c === "#fff" ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.85)";
+    ctx.strokeText(t.txt, t.x, t.y); ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); ctx.globalAlpha = 1;
+  });
+  texts = texts.filter(t => t.life > 0);
+  drawBossBar();
+  ctx.restore();
+}
+
+// =====================================================================
+// Input
+// =====================================================================
+let ghost = null;
+cv.addEventListener("pointerdown", ev => {
+  if (state === "title" || ended || (paused && !upTower)) return;
+  const x = (ev.clientX - ox) / scale, y = (ev.clientY - oy) / scale;
+  if (x < 0 || y < 0 || x > W0 || y > H0) return;
+  const hit = towers.find(t => Math.hypot(t.x - x, t.y - y) < 34);
+  if (hit) { openUpgrade(hit); return; }
+  if (upTower) { closeUpgrade(); return; }
+  if (selType || selHero) {
+    const why = canBuild(x, y);
+    ghost = { x, y, r: selHero ? 150 : TOWERS[selType].range[0], ok: !why, life: 0.6 };
+    place(x, y);
+  }
+});
+
+// =====================================================================
+// HTML: shop, HUD, panels
+// =====================================================================
+function buildShop() {
+  const shop = $("shop"); if (!towers) return;
+  shop.innerHTML = "";
+  TOWER_ORDER.forEach(k => {
+    const T = TOWERS[k], b = document.createElement("button");
+    b.className = "tbtn" + (selType === k ? " sel" : "") + (coins < T.cost ? " poor" : "");
+    b.setAttribute("aria-label", T.name + ", " + T.cost + " coins");
+    const c = document.createElement("canvas"); c.width = c.height = 80; glyph(c.getContext("2d"), k, 40, 40, 70);
+    b.appendChild(c);
+    b.insertAdjacentHTML("beforeend", '<span class="nm"></span><span class="ct">🪙 ' + T.cost + "</span>");
+    b.querySelector(".nm").textContent = T.name;
+    b.onclick = () => {
+      selHero = null; selType = selType === k ? null : k;
+      if (selType) showHint(coins < T.cost ? "You need " + T.cost + " coins" : "Tap next to the path to build " + T.name); else hideHint();
+      closeUpgrade(true); buildShop();
+    };
+    shop.appendChild(b);
+  });
+  shop.insertAdjacentHTML("beforeend", '<div class="sep"></div>');
+  PEOPLE.forEach((p, i) => {
+    if (p.key === bossKey && bossChosen) return;
+    const b = document.createElement("button");
+    b.className = "hbtn" + (selHero === p.key ? " sel" : "") + (heroesUsed[p.key] ? " used" : "");
+    b.setAttribute("aria-label", p.short + " hero: " + HEROES[p.key].power);
+    if (PRESET_FACES[i]) b.style.backgroundImage = "url(" + PRESET_FACES[i] + ")"; else b.textContent = p.emoji;
+    b.onclick = () => {
+      if (heroesUsed[p.key]) { showHint(p.short + " is already helping on this map", 1.6); return; }
+      selType = null; selHero = selHero === p.key ? null : p.key;
+      if (selHero) showHint(p.short + ": " + HEROES[p.key].power + ". " + HEROES[p.key].text + " Tap to place."); else hideHint();
+      closeUpgrade(true); buildShop();
+    };
+    shop.appendChild(b);
+  });
+  shop.insertAdjacentHTML("beforeend", '<div class="spacer"></div>');
+  const nb = document.createElement("button"); nb.className = "next"; nb.id = "nextBtn";
+  shop.appendChild(nb); updateNext();
+  nb.onclick = () => startWave();
+}
+function updateNext() {
+  const nb = $("nextBtn"); if (!nb || !map) return;
+  if (state === "build") {
+    const boss = wave + 1 === map.waves;
+    nb.disabled = false;
+    nb.innerHTML = "<b>" + (boss ? "BOSS wave!" : wave === 0 ? "Start!" : "Next wave") + "</b><span>" +
+      (wave === 0 ? "when you're ready" : "in " + Math.max(1, Math.ceil(buildT)) + "s · early +" + Math.max(0, Math.ceil(buildT)) * 2) + "</span>";
+  } else { nb.disabled = true; nb.innerHTML = "<b>Wave " + wave + "</b><span>bugs coming!</span>"; }
+}
+function updateHud() {
+  $("lives").textContent = Math.max(0, lives); $("coins").textContent = Math.floor(coins);
+  $("waveTxt").textContent = "Wave " + Math.max(1, wave) + " of " + map.waves;
+  $("waveSub").textContent = wave + 1 === map.waves && state === "build" ? "Boss next!" : map.name;
+  $("waveBar").style.width = (100 * wave / map.waves) + "%";
+  document.querySelectorAll(".tbtn").forEach((b, i) => b.classList.toggle("poor", coins < TOWERS[TOWER_ORDER[i]].cost));
+}
+let hintT = 0;
+function showHint(t, secs = 0) { const h = $("hint"); h.textContent = t; h.classList.remove("hidden"); hintT = secs; }
+function hideHint() { $("hint").classList.add("hidden"); hintT = 0; }
+
+function hidePanels() { ["title", "how", "mapsPanel", "bossPanel", "pausePanel", "winPanel", "losePanel", "upgrade"].forEach(p => $(p).classList.add("hidden")); }
+function show(id) { $(id).classList.remove("hidden"); }
+
+// upgrade panel
+function openUpgrade(t) {
+  upTower = t; paused = true; selType = null; selHero = null; hideHint(); buildShop();
+  const up = $("upgrade"), ic = $("upIcon").getContext("2d");
+  ic.clearRect(0, 0, 120, 120);
+  if (t.hero) {
+    const i = personIdx(t.key); drawFace(ic, i, 60, 60, 54, "#FFC94A");
+    $("upName").textContent = PEOPLE[i].short + " (hero)";
+    $("upPips").innerHTML = "";
+    $("upDesc").textContent = HEROES[t.key].power + ": " + HEROES[t.key].text;
+    $("upStats").innerHTML = ""; $("upBtn").classList.add("hidden"); $("upAim").classList.add("hidden"); $("sellBtn").classList.add("hidden");
+  } else {
+    const T = TOWERS[t.type]; glyph(ic, t.type, 60, 60, 100);
+    $("upName").textContent = T.name;
+    $("upPips").innerHTML = [1, 2, 3].map(l => '<i class="' + (l <= t.lvl ? "on" : "") + '"></i>').join("") + " Level " + t.lvl;
+    $("upDesc").textContent = T.desc;
+    const nx = t.lvl < 3 ? t.lvl : null;
+    const row = (label, arr, fmt) => '<div class="stat"><span>' + label + "</span><b>" + fmt(arr[t.lvl - 1]) + "</b><em>" + (nx !== null ? "→ " + fmt(arr[nx]) : "") + "</em></div>";
+    let html = row(t.type === "honey" ? "Sticky dmg/s" : "Damage", T.dmg, v => v);
+    html += row("Range", T.range, v => (v / 50).toFixed(1));
+    html += T.slow ? row("Slows", T.slow, v => Math.round(v * 100) + "%") : T.rate ? row("Shots/s", T.rate, v => (1 / v).toFixed(1)) : "";
+    $("upStats").innerHTML = html;
+    const ub = $("upBtn"); ub.classList.remove("hidden");
+    if (t.lvl >= 3) { ub.disabled = true; ub.textContent = "Max level!"; }
+    else { const c = T.up[t.lvl - 1]; ub.disabled = coins < c; ub.textContent = "Upgrade to level " + (t.lvl + 1) + " · 🪙 " + c; }
+    $("upAim").classList.toggle("hidden", t.type === "honey");
+    document.querySelectorAll("#upAim button").forEach(b => b.classList.toggle("on", b.dataset.aim === t.aim));
+    $("sellBtn").classList.remove("hidden"); $("sellBtn").textContent = "Sell for " + Math.floor(t.spent * 0.6);
+  }
+  up.classList.remove("hidden");
+}
+function closeUpgrade(silent) { upTower = null; $("upgrade").classList.add("hidden"); if (!silent || paused) paused = $("pausePanel").classList.contains("hidden") ? false : paused; }
+$("upClose").onclick = () => closeUpgrade();
+$("upBtn").onclick = () => {
+  const t = upTower; if (!t || t.lvl >= 3) return; const c = TOWERS[t.type].up[t.lvl - 1];
+  if (coins < c) return; coins -= c; t.spent += c; t.lvl++; sfx.build(); burst(t.x, t.y, 16, ["#3FB8A0", "#FFC94A", "#fff"], 200);
+  updateHud(); openUpgrade(t);
+};
+$("upAim").onclick = ev => { const a = ev.target.dataset.aim; if (a && upTower) { upTower.aim = a; openUpgrade(upTower); } };
+$("sellBtn").onclick = () => {
+  const t = upTower; if (!t) return; coins += Math.floor(t.spent * 0.6); towers = towers.filter(x => x !== t); sfx.coin();
+  closeUpgrade(); updateHud(); buildShop();
+};
+
+// boss picker
+let pickIdx = 1;
+function openBossPicker() {
+  paused = true; pickIdx = Math.max(0, personIdx(bossKey));
+  renderBossPicker(); show("bossPanel");
+}
+function renderBossPicker() {
+  const box = $("bossFaces"); box.innerHTML = "";
+  PEOPLE.forEach((p, i) => {
+    const col = document.createElement("div"); col.className = "facecol";
+    const b = document.createElement("button"); b.className = "face" + (i === pickIdx ? " on" : "");
+    b.setAttribute("aria-label", "Make " + p.short + " the boss");
+    if (PRESET_FACES[i]) b.style.backgroundImage = "url(" + PRESET_FACES[i] + ")"; else b.textContent = p.emoji;
+    b.onclick = () => { pickIdx = i; sfx.pop(); renderBossPicker(); };
+    col.appendChild(b); col.insertAdjacentHTML("beforeend", "<span></span>"); col.querySelector("span").textContent = p.short;
+    box.appendChild(col);
+  });
+  const B = BOSSES[PEOPLE[pickIdx].key];
+  $("bossName").textContent = B.name; $("bossTitle").textContent = B.title; $("bossQuote").textContent = "“" + B.quote + "”";
+  $("bossTip").textContent = "Tip: " + B.tip;
+  const placed = heroesUsed[PEOPLE[pickIdx].key];
+  if (placed) $("bossTip").textContent += " (Their hero tower goes home to get ready!)";
+  $("bossMoves").innerHTML = B.moves.map(() => '<div class="move"><b></b><span></span></div>').join("");
+  $("bossMoves").querySelectorAll(".move").forEach((m, i) => { m.querySelector("b").textContent = B.moves[i].name; m.querySelector("span").textContent = B.moves[i].text; });
+}
+$("bossGo").onclick = () => {
+  bossKey = PEOPLE[pickIdx].key; bossChosen = true;
+  towers = towers.filter(t => !(t.hero && t.key === bossKey)); // the boss can't also be a hero
+  $("bossPanel").classList.add("hidden"); paused = false; buildShop(); startWave();
+};
+
+// map select
+function openMaps() {
+  hidePanels(); $("hud").classList.add("hidden"); $("shop").classList.add("hidden"); hideHint(); state = "title"; resize();
+  const list = $("mapList"); list.innerHTML = "";
+  MAPS.forEach((m, i) => {
+    const locked = i > 0 && !save.stars[i - 1];
+    const b = document.createElement("button"); b.className = "map" + (locked ? " locked" : "");
+    const col = { picnic: "#F48FB1", kitchen: "#C9A27E", fridge: "#5E5470" }[m.theme];
+    b.innerHTML = '<div class="pic" style="background:' + col + '"></div><b></b><small></small><div class="stars"></div>';
+    b.querySelector("b").textContent = (locked ? "🔒 " : "") + m.name;
+    b.querySelector("small").textContent = locked ? "Beat " + MAPS[i - 1].name + " first" : m.blurb + " " + m.waves + " waves.";
+    b.querySelector(".stars").textContent = "★".repeat(save.stars[i]) + "☆".repeat(3 - save.stars[i]);
+    const pic = b.querySelector(".pic"), pc = document.createElement("canvas"); pc.width = 320; pc.height = 150; pc.style.cssText = "position:static;width:100%;height:90px";
+    const g = pc.getContext("2d"); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#F6E3C9"; g.lineWidth = 14;
+    g.beginPath(); smooth(m.pts).forEach((p, k) => { const x = p[0] / W0 * 320, y = p[1] / H0 * 150; k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    pic.appendChild(pc);
+    b.onclick = () => { if (locked) { sfx.bite(); return; } sfx.pop(); bossChosen = false; startMap(i); };
+    list.appendChild(b);
+  });
+  show("mapsPanel");
+}
+
+function starsFor(l) { return l >= 18 ? 3 : l >= 10 ? 2 : 1; }
+function winMap() {
+  if (ended) return; ended = true;
+  const st = starsFor(lives); save.stars[mapIdx] = Math.max(save.stars[mapIdx], st); writeSave();
+  const B = BOSSES[bossKey];
+  $("winStars").textContent = "★".repeat(st) + "☆".repeat(3 - st);
+  $("winQuote").textContent = B.name + ": “" + B.defeat + "”";
+  const mins = Math.floor(stats.time / 60), secs = String(Math.floor(stats.time % 60)).padStart(2, "0");
+  $("winStats").textContent = "Slices left " + Math.max(0, lives) + "/20 · Bugs stopped " + stats.stopped + " · Time " + mins + ":" + secs;
+  const wf = $("winFaces"); wf.innerHTML = "";
+  PEOPLE.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "face" + (p.key === bossKey ? "" : " on");
+    d.style.cssText = "width:70px;height:70px;font-size:36px" + (p.key === bossKey ? ";transform:rotate(-12deg);filter:grayscale(.4)" : "");
+    if (PRESET_FACES[i]) d.style.backgroundImage = "url(" + PRESET_FACES[i] + ")"; else d.textContent = p.emoji;
+    wf.appendChild(d);
+  });
+  $("winNext").textContent = mapIdx < MAPS.length - 1 ? "Next map" : "Choose map";
+  setTimeout(() => { sfx.win(); show("winPanel"); }, 300);
+}
+function loseMap() {
+  if (ended) return; ended = true; sfx.lose();
+  $("loseStats").textContent = "You reached wave " + wave + " of " + map.waves + ".";
+  setTimeout(() => show("losePanel"), 600);
+}
+$("winNext").onclick = () => { if (mapIdx < MAPS.length - 1) { bossChosen = false; startMap(mapIdx + 1); } else openMaps(); };
+$("winAgain").onclick = () => { bossChosen = false; startMap(mapIdx); };
+$("loseAgain").onclick = () => { bossChosen = false; startMap(mapIdx); };
+$("loseMaps").onclick = openMaps;
+$("playBtn").onclick = () => { sfx.pop(); openMaps(); };
+$("howBtn").onclick = () => { hidePanels(); show("how"); };
+$("howOk").onclick = () => { hidePanels(); show("title"); };
+$("mapsBack").onclick = () => { hidePanels(); show("title"); };
+$("pauseBtn").onclick = () => { if (ended) return; paused = true; closeUpgrade(true); paused = true; show("pausePanel"); };
+$("resumeBtn").onclick = () => { $("pausePanel").classList.add("hidden"); paused = false; };
+$("quitBtn").onclick = () => { $("pausePanel").classList.add("hidden"); paused = false; openMaps(); };
+$("speedBtn").onclick = () => { speed = speed === 1 ? 2 : 1; $("speedBtn").textContent = "×" + speed; $("speedBtn").classList.toggle("on", speed === 2); };
+const total = save.stars.reduce((a, b) => a + b, 0);
+if (total) $("titleStars").textContent = "★ " + total + " of 9 stars";
+
+// =====================================================================
+// Main loop
+// =====================================================================
+let last = 0, hudT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const real = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  const dt = real * speed;
+  sfxGate = Math.max(0, sfxGate - real);
+  if (hintT > 0) { hintT -= real; if (hintT <= 0) hideHint(); }
+  if (state !== "title" && !paused && !ended) {
+    // two half-steps at ×2 so fast bugs don't skip past towers
+    if (speed === 2) { update(dt / 2); if (!ended) update(dt / 2); } else update(dt);
+    hudT -= real; if (hudT <= 0) { hudT = 0.25; updateHud(); updateNext(); }
+  }
+  draw(now / 1000, paused || ended ? 0 : dt);
+}
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

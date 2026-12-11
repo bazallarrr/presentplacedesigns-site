@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Builds the offline game arcade as an Android app (APK) for Fire / Amazon Kids tablets.
+#
+# Needs Ubuntu packages:  aapt apksigner zipalign dalvik-exchange android-sdk-platform-23  (+ a JDK)
+#   sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+#
+# Usage:  android/build.sh
+#   FACES_DIR=/path/to/faces  -> bake icon-*.png family faces into the games (this APK only,
+#                                never into the repo/website)
+#   KIDS_ONLY=1               -> leave out the hidden grown-up games (for the kids' Fire tablet)
+#   SINGLE_GAME=dart-face     -> a stand-alone app of just that game (own name, icon and package),
+#                                e.g. Dart Face for grown-ups. Output: build/<Name>.apk
+#   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
+#                                Keep the same key so updates install over the old app.
+#   AAB=1                     -> also make build/<Name>.aab (Android App Bundle for Google Play),
+#                                via android/build-aab.sh, signed with the same keystore (Play upload key)
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT=$(cd .. && pwd)
+ANDROID_JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
+KS=${ARCADE_KEYSTORE:-$PWD/arcade.keystore}
+OUT=build
+rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
+
+# version number follows the arcade version, so every new game is an upgrade
+VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
+APP_BUILD=1   # bump when only the app wrapper changes (no new games)
+CODE=$((VERSION * 100 + APP_BUILD))
+PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
+if [ -n "${SINGLE_GAME:-}" ]; then
+  GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
+  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}; ORIENT=portrait
+  # same version numbering as the arcade, so each rebuild installs as an update
+fi
+sed -e "s/package=\"[^\"]*\"/package=\"$PKG\"/" \
+    -e "s/android:name=\".MainActivity\"/android:name=\"com.presentplacedesigns.arcade.MainActivity\"/" \
+    -e "s/android:screenOrientation=\"[^\"]*\"/android:screenOrientation=\"$ORIENT\"/" \
+    -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/" \
+    -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"1.$VERSION\"/" AndroidManifest.xml > "$OUT/AndroidManifest.xml"
+
+# resources: strings + app icon
+cp -r res/* "$OUT/res/"
+mkdir -p "$OUT/res/drawable"
+cp "$ROOT/games/icon-512.png" "$OUT/res/drawable/icon.png"
+
+# assets: the games themselves
+mkdir -p "$OUT/assets/games"
+cp -r "$ROOT/games/." "$OUT/assets/games/"
+rm -f "$OUT/assets/games/IDEAS.md"
+
+# kids' tablet build: drop the hidden grown-up games entirely (not just hidden from the menu)
+if [ -n "${KIDS_ONLY:-}" ]; then
+  python3 - "$OUT/assets/games" <<'PYEOF'
+import sys, re, os
+d = sys.argv[1]; p = d + '/list.js'; src = open(p).read()
+for b in re.findall(r',?\n  \{[^{}]*?\}', src):
+    if 'hidden: true' in b:
+        f = re.search(r'file: "([^"]+)"', b).group(1)
+        os.remove(d + '/play/' + f); src = src.replace(b, '')
+        print('kids build: left out ' + f)
+open(p, 'w').write(src)
+PYEOF
+fi
+
+# stand-alone game app: the game itself becomes the start page, with its own name and icon
+if [ -n "${SINGLE_GAME:-}" ]; then
+  G="$OUT/assets/games"; tmp=$(mktemp -d)
+  sed '/class="home"/d' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
+  sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
+  python3 - "$OUT/res/drawable/icon.png" <<'PYEOF'
+import sys, math
+from PIL import Image, ImageDraw
+S = 512; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(43, 29, 20))
+c, R = S / 2, S * 0.40
+d.ellipse((c - R * 1.1, c - R * 1.1, c + R * 1.1, c + R * 1.1), fill=(17, 17, 17))
+for i in range(20):
+    a0, a1 = -99 + i * 18, -81 + i * 18
+    for r0, r1, cols in ((1, .95, ((198, 40, 40), (46, 125, 50))), (.95, .63, ((26, 26, 26), (243, 229, 196))),
+                         (.63, .58, ((198, 40, 40), (46, 125, 50))), (.58, .1, ((26, 26, 26), (243, 229, 196)))):
+        d.pieslice((c - R * r0, c - R * r0, c + R * r0, c + R * r0), a0, a1, fill=cols[i % 2])
+d.ellipse((c - R * .1, c - R * .1, c + R * .1, c + R * .1), fill=(46, 125, 50))
+d.ellipse((c - R * .04, c - R * .04, c + R * .04, c + R * .04), fill=(198, 40, 40))
+# a dart stuck near the bull
+tx, ty = c + 18, c - 14; ang = math.radians(35); L = 210
+ex, ey = tx + math.sin(ang) * L, ty + math.cos(ang) * L
+d.line((tx, ty, ex, ey), fill=(69, 90, 100), width=16)
+fx, fy = tx + math.sin(ang) * L * .8, ty + math.cos(ang) * L * .8
+px, py = math.cos(ang) * 46, -math.sin(ang) * 46
+d.polygon([(fx, fy), (ex + px, ey + py), (ex, ey), (ex - px, ey - py)], fill=(229, 57, 53))
+im.save(sys.argv[1])
+PYEOF
+  echo "single game app: $GAME_NAME ($PKG)"
+fi
+
+# optional: family faces for games that use them (Space Kitty ammo, Cake Castle heroes/bosses). APK only.
+if [ -n "${FACES_DIR:-}" ]; then
+  python3 - "$FACES_DIR" "$OUT/assets/games/play" <<'EOF'
+import sys, glob, io, base64
+from PIL import Image
+faces_dir, play_dir = sys.argv[1], sys.argv[2]
+order = ['daughter', 'dad', 'big-brother', 'brother']
+files = sorted(glob.glob(faces_dir + '/icon-*.png'), key=lambda f: next((i for i, n in enumerate(order) if f.endswith('icon-%s.png' % n)), 99))
+files = [f for f in files if not f.endswith('-128.png')]
+data = []
+for f in files:
+    im = Image.open(f).convert('RGBA').resize((160, 160), Image.LANCZOS).crop((22, 22, 138, 138))
+    bg = Image.new('RGB', im.size, (49, 27, 146)); bg.paste(im, (0, 0), im)
+    b = io.BytesIO(); bg.save(b, 'JPEG', quality=85)
+    data.append('data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode())
+for game in sorted(glob.glob(play_dir + '/*.html')):
+    src = open(game).read()
+    if 'const PRESET_FACES = [];' not in src:
+        continue
+    open(game, 'w').write(src.replace('const PRESET_FACES = [];', 'const PRESET_FACES = ' + str(data).replace("'", '"') + ';'))
+    print('baked %d faces into %s' % (len(data), game.split('/')[-1]))
+EOF
+fi
+
+# compile
+aapt package -f -m -J "$OUT/gen" -M "$OUT/AndroidManifest.xml" -S "$OUT/res" -A "$OUT/assets" \
+  -I "$ANDROID_JAR" -F "$OUT/unsigned.apk" -0 html -0 js -0 png
+javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d "$OUT/classes" \
+  $(find src "$OUT/gen" -name '*.java')
+dalvik-exchange --dex --output="$OUT/classes.dex" "$OUT/classes"
+(cd "$OUT" && aapt add -f unsigned.apk classes.dex >/dev/null)
+zipalign -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+
+# sign
+if [ ! -f "$KS" ]; then
+  echo "Creating signing key $KS (keep it safe: updates need the same key)"
+  keytool -genkeypair -keystore "$KS" -storepass arcade-kids -keypass arcade-kids -alias arcade \
+    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=My Game Arcade" >/dev/null 2>&1
+fi
+apksigner sign --ks "$KS" --ks-pass pass:arcade-kids --key-pass pass:arcade-kids --ks-key-alias arcade \
+  --out "$OUT/$APK_NAME.apk" "$OUT/aligned.apk"
+apksigner verify "$OUT/$APK_NAME.apk"
+echo "Built $(pwd)/$OUT/$APK_NAME.apk (version 1.$VERSION)"
+
+# optional: Google Play app bundle from the same staged files
+if [ -n "${AAB:-}" ]; then APK_NAME=$APK_NAME ARCADE_KEYSTORE=$KS ./build-aab.sh; fi

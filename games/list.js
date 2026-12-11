@@ -1,0 +1,49 @@
+// The list of games in the arcade.
+// Used by the menu (index.html) AND the offline cache (sw.js).
+// When a game is added or changed: add/update its entry and bump VERSION.
+self.ARCADE_VERSION = 8;
+
+self.ARCADE_GAMES = [
+  {
+    file: "bubble-pop.html",
+    name: "Bubble Pop",
+    emoji: "🫧",
+    colour: "#4FC3F7",
+    by: "Starter game",
+    added: "2026-11-28"
+  },
+  {
+    file: "unicorn-stars.html",
+    name: "Unicorn Stars",
+    emoji: "🦄",
+    colour: "#AB47BC",
+    by: "Made by my daughter",
+    added: "2026-11-28"
+  },
+  {
+    file: "space-kitty.html",
+    name: "Space Kitty",
+    emoji: "🐱",
+    colour: "#3949AB",
+    by: "Made by my daughter",
+    added: "2026-11-28"
+  },
+  {
+    file: "cake-castle.html",
+    name: "Cake Castle",
+    emoji: "🎂",
+    colour: "#E84A72",
+    by: "Made by my daughter",
+    added: "2026-11-29"
+  },
+  {
+    // grown-ups only: hidden from the menu. Long-press the arcade title to open it.
+    file: "dart-face.html",
+    name: "Dart Face",
+    emoji: "🎯",
+    colour: "#5D4037",
+    by: "Grown-ups",
+    added: "2026-12-07",
+    hidden: true
+  }
+];
