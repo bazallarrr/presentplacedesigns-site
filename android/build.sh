@@ -10,7 +10,8 @@
 #   KIDS_ONLY=1               -> leave out the hidden grown-up games (for the kids' Fire tablet)
 #   SINGLE_GAME=dart-face     -> a stand-alone app of just that game (own name, icon and package),
 #                                e.g. Dart Face for grown-ups. Output: build/<Name>.apk
-#   VOICES_DIR=/path          -> bake 1.mp3 … 90.mp3 family voice recordings into Christmas Bingo
+#   VOICES_DIR=/path          -> bake 1.mp3 … 90.mp3 family voice recordings into Christmas Bingo,
+#                                plus calls.json ({"n": ["their words", "who said it"]}) if present
 #                                (APK only, never into the repo/website)
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
@@ -26,7 +27,7 @@ rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
 
 # version number follows the arcade version, so every new game is an upgrade
 VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
-APP_BUILD=1   # bump when only the app wrapper changes (no new games)
+APP_BUILD=2   # bump when only the app wrapper changes (no new games)
 CODE=$((VERSION * 100 + APP_BUILD))
 PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
@@ -155,11 +156,15 @@ v = {}
 for n in range(1, 91):
     f = os.path.join(vdir, '%d.mp3' % n)
     if os.path.exists(f): v[n] = 'data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+cf = os.path.join(vdir, 'calls.json')
+calls = json.load(open(cf)) if os.path.exists(cf) else {}
 for game in glob.glob(gdir + '/**/*.html', recursive=True):
     src = open(game).read()
     if 'const PRESET_VOICES = {};' in src:
-        open(game, 'w').write(src.replace('const PRESET_VOICES = {};', 'const PRESET_VOICES = ' + json.dumps(v) + ';'))
-        print('baked %d voices into %s' % (len(v), os.path.relpath(game, gdir)))
+        src = src.replace('const PRESET_VOICES = {};', 'const PRESET_VOICES = ' + json.dumps(v) + ';')
+        src = src.replace('const PRESET_CALLS = {};', 'const PRESET_CALLS = ' + json.dumps(calls, ensure_ascii=False).replace('</', '<\\/') + ';')
+        open(game, 'w').write(src)
+        print('baked %d voices and %d calls into %s' % (len(v), len(calls), os.path.relpath(game, gdir)))
 PYEOF
 fi
 

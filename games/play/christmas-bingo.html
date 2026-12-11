@@ -111,6 +111,7 @@ body.still #sleigh,body.still #star,body.still .ch *{animation:none!important}
 @keyframes drop{0%{transform:translateY(-700px) rotate(-200deg) scale(.6)}60%{transform:translateY(20px) rotate(10deg) scale(1.03)}100%{transform:none}}
 #game .call{margin-top:8px;margin-left:240px;width:520px;text-align:center;min-height:150px}
 #game .ph{font-size:62px;font-weight:900;color:#ffd54a;text-shadow:0 5px 0 #7a4b00,0 10px 24px #000a;line-height:1.05}
+#game .ph.long{font-size:48px}
 #game .sub{font-size:34px;color:#cfe3ff;margin-top:8px}
 #board{position:absolute;right:40px;top:180px;width:1060px;bottom:200px;z-index:3;padding:22px;display:grid;gap:10px}
 #board.n{grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
@@ -233,14 +234,14 @@ body.still #sleigh,body.still #star,body.still .ch *{animation:none!important}
 .vc.pre{background:#1d4fa8;border-color:#8fb4ff}
 .vc.sel{outline:6px solid #ffd54a;outline-offset:-2px}
 .vc i{position:absolute;right:6px;bottom:2px;font-size:20px;font-style:normal;color:#ffe9a8}
-#vpanel{position:absolute;left:1280px;right:60px;top:200px;bottom:40px;padding:30px;display:flex;flex-direction:column;gap:22px;z-index:3}
-#vnum{font-size:150px;font-weight:900;color:#ffd54a;line-height:1;text-align:center}
+#vpanel{position:absolute;left:1280px;right:60px;top:200px;bottom:40px;padding:24px 26px;display:flex;flex-direction:column;gap:14px;z-index:3}
+#vnum{font-size:110px;font-weight:900;color:#ffd54a;line-height:1;text-align:center}
 #vstat{font-size:32px;text-align:center;color:#cfd8ff}
 #vpanel .btn{height:100px;font-size:38px}
 #recBtn.live{background:linear-gradient(#ff5a6e,#b3122a);animation:pulse .8s infinite alternate}
 @keyframes pulse{to{box-shadow:0 0 50px #ff5a6e}}
-#vspk{display:flex;flex-wrap:wrap;gap:10px}
-#vspk button{height:66px;padding:0 20px;border-radius:20px;background:#ffffff14;border:3px solid #ffffff2e;font-size:28px;font-weight:900}
+#vspk{display:flex;flex-wrap:wrap;gap:8px}
+#vspk button{height:56px;padding:0 16px;border-radius:18px;background:#ffffff14;border:3px solid #ffffff2e;font-size:25px;font-weight:900}
 #vspk button.on{background:#ffd54a;color:#5a2a00}
 .legend{font-size:24px;color:#cfd8ff;display:flex;gap:18px;justify-content:center}
 .legend b{display:inline-block;width:22px;height:22px;border-radius:6px;vertical-align:-3px;margin-right:6px}
@@ -356,7 +357,7 @@ body.still #sleigh,body.still #star,body.still .ch *{animation:none!important}
    <div class="chips"><button class="btn" style="height:84px;font-size:32px" data-act="import">📥 Import files</button><button class="btn" style="height:84px;font-size:32px" data-act="playall">▶ Play 1–90</button></div></div>
   <div id="vgrid"></div>
   <div id="vpanel" class="panel"></div>
-  <input type="file" id="vfiles" accept="audio/*,.wav,.mp3,.m4a,.ogg" multiple hidden>
+  <input type="file" id="vfiles" accept="audio/*,.wav,.mp3,.m4a,.ogg,.json,application/json" multiple hidden>
  </section>
 
  <!-- PAUSE -->
@@ -419,9 +420,10 @@ function makeCard(set, k) {
 /* CARDS-END */
 
 const PRESET_VOICES = {};          // filled in by the Android build from the family's recordings (never in the repo)
+const PRESET_CALLS = {};           // { n: [words they said, who said it] }, also filled in by the build (never in the repo)
 const $ = id => document.getElementById(id);
 const STORE = 'xmasBingo';
-const DEF = { players: [], settings: { auto: 10, cardSet: 'festive', sheets: 10, voice: 'rec', phrases: true, sfx: true, anim: true }, game: null, speakers: [], spk: {} };
+const DEF = { players: [], settings: { auto: 10, cardSet: 'festive', sheets: 10, voice: 'rec', phrases: true, sfx: true, anim: true }, game: null, speakers: [], spk: {}, calls: {} };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(STORE) || '{}')); S.settings = Object.assign({}, DEF.settings, S.settings); } catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast('Phone storage is full'); } }
@@ -484,6 +486,13 @@ async function clipDel(n) {
   if (clipURL[n]) { URL.revokeObjectURL(clipURL[n]); delete clipURL[n]; }
 }
 const clipFor = n => clipURL[n] || PRESET_VOICES[n] || null;
+// the family's own call for a number: their words and who said it (from calls.json or the app build)
+function callFor(n) {
+  const c = (S.calls && S.calls[n]) || PRESET_CALLS[n] || null;
+  const by = S.spk[n] || (c && c[1]) || '';
+  return { p: (c && c[0]) || '', by };
+}
+const recUsed = n => S.settings.voice === 'rec' && !!clipFor(n);
 let player = new Audio();
 function playClip(src) { return new Promise(res => { try { player.pause(); player = new Audio(src); player.onended = res; player.onerror = res; const p = player.play(); if (p) p.catch(res); setTimeout(res, 8000); } catch (e) { res(); } }); }
 let utter = null;   // keep a reference: Chrome drops speech whose utterance gets garbage-collected
@@ -690,7 +699,12 @@ function drawGame() {
   const ball = $('ball'); ball.classList.toggle('pic', !num); ball.classList.toggle('idle', last === undefined);
   $('ballNum').textContent = last === undefined ? (num ? '?' : '🎄') : num ? last : PICS[last][0];
   if (last === undefined) { $('phrase').textContent = 'Eyes down!'; $('phraseSub').textContent = num ? 'Get your cards ready' : 'Find the pictures on your card'; }
-  else if (num) { $('phrase').textContent = PHRASES[last] ? PHRASES[last] + (PHRASES[last].endsWith('!') ? '' : '!') : 'Number ' + last; $('phraseSub').textContent = words(last); }
+  else if (num) {
+    const fc = recUsed(last) ? callFor(last) : null, listed = fc && ((S.calls && S.calls[last]) || PRESET_CALLS[last]), txt = listed ? fc.p : PHRASES[last] || '';
+    $('phrase').textContent = txt ? txt + (/[!?.]$/.test(txt) ? '' : '!') : 'Number ' + last;
+    $('phrase').classList.toggle('long', txt.length > 16);
+    $('phraseSub').textContent = words(last) + (fc && fc.by ? '  ·  🎙️ ' + fc.by : '');
+  }
   else { $('phrase').textContent = PICS[last][1]; $('phraseSub').textContent = ''; }
   const b = $('board'); b.className = 'panel ' + (num ? 'n' : 'p');
   if (num) b.innerHTML = [...Array(90).keys()].map(i => { const n = i + 1, hit = g.called.includes(n); return `<div class="c${hit ? ' hit' + (Math.floor((n - 1) / 10) % 2 ? ' g' : '') : ''}${n === last ? ' last' : ''}">${n}</div>`; }).join('');
@@ -700,7 +714,8 @@ function drawGame() {
   drawCount();
   const c = callerP();
   $('caller').innerHTML = charSvg(c ? c.char : 'santa', c ? c.face : null);
-  $('callerName').textContent = c ? c.name + ' calling' : '';
+  const by = num && last !== undefined && recUsed(last) ? callFor(last).by : '';
+  $('callerName').textContent = by ? by + ' calling' : c ? c.name + ' calling' : '';
 }
 function drawStages(id) {
   const g = G(), st = STAGES[g.kind];
@@ -900,14 +915,14 @@ function drawSettings() {
 let vSel = 1, rec = null, recChunks = [], recStream = null;
 function vStatus(n) { return clipURL[n] ? 'rec' : PRESET_VOICES[n] ? 'pre' : ''; }
 function drawVoices() {
-  $('vgrid').innerHTML = [...Array(90).keys()].map(i => i + 1).map(n => { const sp = S.spk[n]; return `<button class="vc ${vStatus(n)} ${n === vSel ? 'sel' : ''}" data-act="vsel" data-n="${n}">${n}${sp ? `<i>${esc(sp.slice(0, 3))}</i>` : ''}</button>`; }).join('');
+  $('vgrid').innerHTML = [...Array(90).keys()].map(i => i + 1).map(n => { const sp = vStatus(n) ? callFor(n).by : S.spk[n]; return `<button class="vc ${vStatus(n)} ${n === vSel ? 'sel' : ''}" data-act="vsel" data-n="${n}">${n}${sp ? `<i>${esc(sp.slice(0, 3))}</i>` : ''}</button>`; }).join('');
   const st = vStatus(vSel);
-  $('vpanel').innerHTML = `<div id="vnum">${vSel}</div><div id="vstat">${st === 'rec' ? '🎙️ Your own recording' : st === 'pre' ? '📼 Family recording (built in)' : '🤖 Phone voice'}${PHRASES[vSel] ? '<br>“' + PHRASES[vSel] + '”' : ''}</div>
+  $('vpanel').innerHTML = `<div id="vnum">${vSel}</div><div id="vstat">${st === 'rec' ? '🎙️ Your own recording' : st === 'pre' ? '📼 Family recording (built in)' : '🤖 Phone voice'}${(() => { const fc = callFor(vSel), t = (st && fc.p) || PHRASES[vSel]; return (t ? '<br>“' + esc(t) + '”' : '') + (st && fc.by ? '<br>🎙️ ' + esc(fc.by) : ''); })()}</div>
    <button class="btn go" data-act="vplay">▶ Play</button>
    <button class="btn" id="recBtn" data-act="vrec">🎙️ Hold to record</button>
    ${st === 'rec' ? `<button class="btn red" data-act="vdel">🗑 Remove my recording</button>` : ''}
    <div class="lbl">WHOSE VOICE?</div>
-   <div id="vspk">${S.speakers.map(s => `<button class="${S.spk[vSel] === s ? 'on' : ''}" data-act="vspk" data-s="${esc(s)}">${esc(s)}</button>`).join('')}<button data-act="vaddspk">＋ Name</button></div>
+   <div id="vspk">${allSpeakers().map(s => `<button class="${callFor(vSel).by === s ? 'on' : ''}" data-act="vspk" data-s="${esc(s)}">${esc(s)}</button>`).join('')}<button data-act="vaddspk">＋ Name</button></div>
    <div class="legend"><span><b style="background:#1d4fa8"></b>built in</span><span><b style="background:#1f8f3b"></b>recorded</span><span><b style="background:#ffffff22"></b>phone voice</span></div>`;
   const rb = $('recBtn');
   rb.addEventListener('pointerdown', e => { e.preventDefault(); startRec(); });
@@ -927,7 +942,18 @@ async function startRec() {
   } catch (e) { rec = null; toast('Microphone not available'); }
 }
 function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
+function allSpeakers() {
+  const set = new Set(S.speakers);
+  Object.values(Object.assign({}, PRESET_CALLS, S.calls || {})).forEach(c => c[1] && set.add(c[1]));
+  return [...set].sort();
+}
 async function importFiles(files) {
+  // a calls.json file (from the family voice pack) says who said each number and their words
+  for (const f of [...files].filter(f => /\.json$/i.test(f.name))) {
+    try { const j = JSON.parse(await f.text()); S.calls = {}; Object.entries(j).forEach(([n, c]) => { if (+n >= 1 && +n <= 90 && Array.isArray(c)) S.calls[+n] = [String(c[0] || '').slice(0, 60), String(c[1] || '').slice(0, 20)]; }); save(); toast('📝 Names and words added'); } catch (e) {}
+  }
+  files = [...files].filter(f => !/\.json$/i.test(f.name));
+  if (!files.length) { drawVoices(); return; }
   const best = {};
   [...files].forEach(f => { const m = f.name.match(/^(\d{1,2})([a-z]?)/i); if (!m) return; const n = +m[1]; if (n < 1 || n > 90) return;
     if (!best[n] || (m[2] && !best[n].alt)) best[n] = { f, alt: !!m[2] }; });
