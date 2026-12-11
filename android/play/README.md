@@ -10,7 +10,7 @@ Files in this folder:
 - `make-graphics.py`: redraws both images (`python3 android/play/make-graphics.py android/play`)
 - Privacy policy: `dartface/privacy.html` at the repo root, live at
   https://presentplacedesigns.com/dartface/privacy.html once merged to `main`.
-  **Replace `[CONTACT EMAIL]` in it before submitting.**
+  Contact email is filled in (barry.hewett@gmail.com).
 
 ## 0. Build the bundle
 
@@ -78,7 +78,7 @@ leaderboard. **For the photo-face screenshot, use a cartoon or a consenting adul
 photo or a real person who hasn't agreed.** No real brand logos.
 
 Category: **Games > Sports** (alternative: Casual). Tags: Darts, Sports, Casual, Offline, Multiplayer (pick from list).
-Contact details: email `[CONTACT EMAIL]`, website https://presentplacedesigns.com.
+Contact details: email `barry.hewett@gmail.com`, website https://presentplacedesigns.com.
 
 ## 5. App content (Policy and programs > App content)
 
