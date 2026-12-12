@@ -171,6 +171,9 @@ body.still #sky,body.still #star,body.still .ch *{animation:none!important}
 .tick{display:grid;gap:8px;background:#fffdf3;border-radius:20px;padding:14px}
 .tick.n{grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(3,96px)}
 .tick.p{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,150px);width:640px;align-self:center}
+#res .tick.p{grid-template-rows:repeat(3,108px);width:520px}
+#res .tick.p .t{font-size:70px}
+#res .tick.p .t small{font-size:17px}
 .t{border-radius:12px;background:#f1ead3;display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:900;color:#1b2a55;position:relative}
 .t.e{background:#e8e0c4}
 .t.d{background:#c90f26;color:#fff}
@@ -178,8 +181,8 @@ body.still #sky,body.still #star,body.still .ch *{animation:none!important}
 .t.m{outline:5px solid #ff5252;outline-offset:-5px}
 .tick.p .t{font-size:96px;flex-direction:column}
 .tick.p .t small{font-size:20px;letter-spacing:1px}
-.lines{display:flex;flex-direction:column;gap:12px;font-size:36px;font-weight:800}
-.lines div{padding:12px 24px;border-radius:20px;background:#ffffff14}
+.lines{display:flex;flex-direction:column;gap:10px;font-size:32px;font-weight:800}
+.lines div{padding:9px 22px;border-radius:18px;background:#ffffff14}
 .lines .y{background:#2e7d32}
 .verdict{margin-top:auto;display:flex;gap:20px;justify-content:center}
 .hint{font-size:40px;color:#cfd8ff;text-align:center;margin:auto 0;line-height:1.4}
