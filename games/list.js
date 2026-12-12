@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 14;
+self.ARCADE_VERSION = 15;
 
 self.ARCADE_GAMES = [
   {
@@ -57,5 +57,13 @@ self.ARCADE_GAMES = [
     hidden: true,
     orient: "landscape",
     mic: true
+  },
+  {
+    file: "happy-paws.html",
+    name: "Happy Paws",
+    emoji: "🐾",
+    colour: "#E05A9A",
+    by: "Family",
+    added: "2026-12-12"
   }
 ];
