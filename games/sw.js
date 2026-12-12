@@ -9,7 +9,7 @@ const FILES = [
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
-  ...self.ARCADE_GAMES.map(g => "play/" + g.file)
+  ...self.ARCADE_GAMES.filter(g => !g.appOnly).map(g => "play/" + g.file)
 ];
 
 self.addEventListener("install", e => {
