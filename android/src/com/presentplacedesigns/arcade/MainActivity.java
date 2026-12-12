@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.content.pm.PackageManager;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -28,6 +30,8 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/games/index.html";
     private static final int PICK_FACES = 1;
+    private static final int MIC = 2;
+    private PermissionRequest pendingMic;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingPick;
@@ -73,7 +77,11 @@ public class MainActivity extends Activity {
                 pendingPick = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("image/*");
+                // images (faces) by default; audio when a game imports voice recordings
+                String type = "image/*";
+                String[] acc = params.getAcceptTypes();
+                if (acc != null) for (String a : acc) if (a != null && a.startsWith("audio")) type = "audio/*";
+                pick.setType(type);
                 pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     startActivityForResult(Intent.createChooser(pick, "Choose faces"), PICK_FACES);
@@ -82,6 +90,22 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 return true;
+            }
+
+            // Microphone for games that record voices (Christmas Bingo). Only works in builds whose
+            // manifest asks for RECORD_AUDIO; every other build simply says no.
+            @Override
+            public void onPermissionRequest(PermissionRequest req) {
+                boolean audio = false;
+                for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
+                if (!audio) { req.deny(); return; }
+                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                    return;
+                }
+                if (pendingMic != null) pendingMic.deny();
+                pendingMic = req;
+                requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, MIC);
             }
         });
 
@@ -104,6 +128,15 @@ public class MainActivity extends Activity {
 
     private static boolean isBundled(String url) {
         return url != null && url.startsWith("file:///android_asset/games/");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code != MIC || pendingMic == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+            pendingMic.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        else pendingMic.deny();
+        pendingMic = null;
     }
 
     @Override
