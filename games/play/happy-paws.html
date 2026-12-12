@@ -322,6 +322,9 @@ body.inScene #me{display:none!important}
 
 #toasts{z-index:45}
 @media (max-width:640px){ .todo{flex-wrap:wrap} .todo .tx{flex:1 1 60%} .todo.now #showMe{margin-left:auto} }
+
+#scTray.side{left:auto;right:.6rem;bottom:auto;transform:none;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:flex-start}
+@media (max-height:520px){ .card svg{max-height:32vh;width:auto} .card{padding:.6rem 1rem} .card h2{margin:.2em 0} }
 /*ENDEXTRA*/
 </style>
 </head>
@@ -2253,9 +2256,9 @@ function zonePt(sp, z) { const [x, y] = ZONES[sp][z] || [0, -60], k = petScale(s
 function sceneBg(kind) {
   const school = kind === 'school', salon = kind === 'groom';
   const wall = school ? '#efe6ff' : salon ? '#fff4d6' : '#ffeaf3', floor = school ? '#dccdf5' : salon ? '#ffe2a8' : '#f6d2e6';
-  return `<rect x="-600" y="-400" width="2200" height="1000" fill="${wall}"/>
-  ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<rect x="${-600 + i * 260}" y="-400" width="130" height="960" fill="#fff" opacity=".22"/>`).join('')}
-  <rect x="-600" y="560" width="2200" height="600" fill="${floor}"/><rect x="-600" y="556" width="2200" height="10" fill="#fff" opacity=".6"/>
+  return `<rect x="-1800" y="-900" width="4600" height="1500" fill="${wall}"/>
+  ${Array.from({ length: 18 }, (_, i) => i).map(i => `<rect x="${-1800 + i * 260}" y="-900" width="130" height="1460" fill="#fff" opacity=".22"/>`).join('')}
+  <rect x="-1800" y="560" width="4600" height="1200" fill="${floor}"/><rect x="-1800" y="556" width="4600" height="10" fill="#fff" opacity=".6"/>
   <g transform="translate(120 70)"><rect width="230" height="170" rx="22" fill="#cdeeff" stroke="#fff" stroke-width="12"/><path d="M0 120 q60 -40 120 0 t110 -10 v60 h-230z" fill="#a6e3a0"/><circle cx="180" cy="45" r="22" fill="#ffe27a"/><path d="M115 0 v170 M0 85 h230" stroke="#fff" stroke-width="8"/></g>
   ${school ? `<g transform="translate(700 60)"><rect width="250" height="160" rx="14" fill="#3e6a5a" stroke="#c9a46a" stroke-width="10"/><text x="125" y="70" font-size="40" text-anchor="middle" fill="#fff" font-weight="900">ABC</text><text x="125" y="125" font-size="44" text-anchor="middle">🐶🐱🐰</text></g>`
     : `<g transform="translate(720 90)"><rect width="230" height="18" rx="9" fill="#e7b98a"/><rect y="110" width="230" height="18" rx="9" fill="#e7b98a"/>${[0, 1, 2, 3].map(i => `<rect x="${12 + i * 56}" y="${-50 + (i % 2) * 8}" width="38" height="${50 - (i % 2) * 8}" rx="8" fill="${['#ff9ec4', '#8fd0ff', '#ffd96e', '#9fe4d0'][i]}"/><rect x="${12 + i * 56}" y="${60 + (i % 2) * 6}" width="38" height="${50 - (i % 2) * 6}" rx="10" fill="${['#b9a3f0', '#ffb08a', '#9fe4d0', '#ff9ec4'][i]}"/>`).join('')}</g>`}
@@ -2266,20 +2269,32 @@ function runScene(o) {
   // o: {pet:{sp,col,name}, steps:[[type,...]], kind:'treat'|'groom'|'school', title, who:'look', onDone(stars)}
   audio(); simPause++; SC.on = true; Object.assign(SC, { o, i: 0, mist: 0, t0: performance.now(), stepMist: 0, idle: 0, done: false });
   const el = $('scene'); el.classList.remove('hide'); $('hud').classList.add('hide'); hideThought(); document.body.classList.add('inScene');
-  el.innerHTML = `<svg id="sc" viewBox="0 0 ${VB[0]} ${VB[1]}" preserveAspectRatio="xMidYMax slice"><g id="scBg">${sceneBg(o.kind)}</g><g id="scWho"></g><g id="scPet"></g><g id="scFx"></g><g id="scTop2"></g></svg>
+  el.innerHTML = `<svg id="sc" viewBox="0 0 ${VB[0]} ${VB[1]}" preserveAspectRatio="xMidYMid meet"><g id="scBg">${sceneBg(o.kind)}</g><g id="scWho"></g><g id="scPet"></g><g id="scFx"></g><g id="scTop2"></g></svg>
    <div id="scTop"><span id="scTxt"></span><button class="btn round" id="scSay">🔊</button></div><div id="scSteps">${o.steps.map(() => '<i></i>').join('')}</div><div id="scTray"></div>`;
   $('scSay').onclick = () => say($('scTxt').textContent, { force: true });
   const whoLook = o.who || playerLook();
   $('scWho').innerHTML = `<g transform="translate(150 640) scale(1.05)">${person(Object.assign({}, whoLook))}</g>`;
-  drawPet('ok'); nextStep();
+  drawPet('ok'); nextStep(); fitScene();
   SC.tick = setInterval(sceneIdle, 1000);
 }
+// keep the whole picture (helper, pet, table) between the instruction bar and the tools
+function fitScene() {
+  const sv = $('sc'); if (!sv || !SC.on) return; const t = $('scTop').getBoundingClientRect();
+  const top = Math.round(t.bottom + 4); sv.style.top = top + 'px'; sv.style.height = Math.max(160, innerHeight - top) + 'px';
+  // wide, short screens (phone held sideways): tools go down the right-hand side so they never cover the pet
+  const tr = $('scTray'), side = innerWidth / innerHeight > 1.5;
+  tr.classList.toggle('side', side);
+  if (side) { tr.style.top = top + 'px'; tr.style.maxHeight = (innerHeight - top - 8) + 'px'; const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; sv.style.width = Math.max(200, innerWidth - ((matchMedia('(max-height:520px)').matches ? 4.4 : 5.4) * rem + 22)) + 'px'; }
+  else { tr.style.top = ''; tr.style.maxHeight = ''; sv.style.width = ''; }
+  const k = SC.o.kind; $('scene').style.background = k === 'school' ? '#efe6ff' : k === 'groom' ? '#fff4d6' : '#ffeaf3';
+}
+addEventListener('resize', () => setTimeout(fitScene, 50));
 function drawPet(mood, extra = '') {
   const p = SC.o.pet, k = petScale(p.sp);
   SAD = mood === 'sad'; SLEEP = false; const g = petSVG(p.sp, p.col, 1); SAD = false;
   $('scPet').classList.remove('happyHop'); $('scPet').innerHTML = `<g class="scPetG" transform="translate(530 560) scale(${k})">${g}</g>${extra}`;
 }
-function scSay(t) { $('scTxt').textContent = t; say(t); }
+function scSay(t) { $('scTxt').textContent = t; say(t); fitScene(); }
 function stepDots() { document.querySelectorAll('#scSteps i').forEach((d, j) => d.classList.toggle('on', j < SC.i)); }
 function nextStep() {
   stepDots(); clearStepUI();
@@ -2624,7 +2639,7 @@ addEventListener('pagehide', () => { try { saveGame(); } catch (e) { } });
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 resize(); showProfiles();
-if (TEST) window.__hp = { get S() { return S; }, SC, zonePt, CONDS, GOALS, ITEMS, ROOMS, checkGoals, roomCheck, placeCheck, fixDoors, buildGrid, findSpot, RT, W, SLOTS, UI, cam, simTick, startGame, newGame, saveGame, loadGame, spawnVisitor, serviceDone, startService, enterRoom, exitRoom, openTodo, openStaff, openBuild, openBook, openSchool, checkMove, endOfDay, sleepToMorning, toTile, toScreen, P, get viewRoom() { return viewRoom; }, buildConfirm, startPlace, startBuildMode, endBuild, buildPointer, lesson, renderSchool, finalTest, hireFlow, moveHospital, hudTick, today, bedPet, set simPauseV(v) { simPause = v; }, get simPauseV() { return simPause; } };
+if (TEST) window.__hp = { get S() { return S; }, SC, zonePt, CONDS, GOALS, ITEMS, ROOMS, checkGoals, roomCheck, placeCheck, fixDoors, buildGrid, findSpot, RT, W, SLOTS, UI, cam, simTick, startGame, newGame, saveGame, loadGame, spawnVisitor, serviceDone, startService, enterRoom, exitRoom, openTodo, openStaff, openBuild, openBook, openSchool, checkMove, endOfDay, sleepToMorning, toTile, toScreen, P, get viewRoom() { return viewRoom; }, buildConfirm, startPlace, startBuildMode, endBuild, buildPointer, lesson, renderSchool, finalTest, hireFlow, moveHospital, hudTick, today, bedPet, runScene, set simPauseV(v) { simPause = v; }, get simPauseV() { return simPause; } };
 
 </script>
 </body>
