@@ -1,0 +1,6 @@
+# GitHub Pages: files kept out of the public website.
+# Christmas Bingo is for the family phone app only (built from this repo by android/build.sh).
+exclude:
+  - games/play/christmas-bingo.html
+  - android
+  - CLAUDE.md
