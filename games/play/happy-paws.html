@@ -328,6 +328,43 @@ body.inScene #me{display:none!important}
 
 #roomPanel.mini{background:none;box-shadow:none;padding:0}
 #roomPanel .rnBtn{font-size:1.05rem;min-height:3.4rem;padding:0 1rem;background:#fff}
+
+/* inspection fixes: big enough to tap and read, buttons above pop-ups */
+#topL{z-index:55}
+.veil{padding-top:calc(var(--topB, 4.6rem) + .2rem)}
+.card{max-height:calc(100vh - var(--topB, 4.6rem) - .8rem)}
+.card{background:linear-gradient(#fff,#fff) bottom/100% 3rem no-repeat local,radial-gradient(farthest-side at 50% 100%,rgba(74,44,79,.28),transparent) bottom/100% 1.1rem no-repeat scroll;background-color:#fff}
+.btn{min-height:max(64px,3.2rem);min-width:max(64px,3.2rem)}
+.btn.round,#homeBtn,#todoBtn{width:max(64px,3.6rem);height:max(64px,3.6rem)}
+#topL a,#topL>button{transform:none!important}
+#speed button{width:max(60px,3.2rem);height:max(60px,3.2rem)}
+#side .btn{min-width:max(64px,3.6rem);height:max(64px,3.6rem)}
+.sw{width:max(56px,2.9rem)!important;height:max(56px,2.9rem)!important}
+.kb button{min-height:52px}
+#hint{font-size:max(22px,1.1rem);white-space:normal;max-width:90vw;text-align:center}
+.toast,.toast.tan{font-size:max(22px,1.05rem)}
+.todo .tx{font-size:max(22px,1.1rem)}
+.todo .tx small{font-size:max(18px,.85rem)}
+#roomPanel .info{font-size:max(18px,.9rem)}
+#target{overflow:hidden}
+@media (max-width:600px){ #target span:nth-child(2){display:none} }
+body.inRoom #bottom{bottom:calc(max(64px,3.2rem) + 1.4rem)}
+.pfFoot{position:fixed;left:.6rem;bottom:.6rem;z-index:5}
+@media (orientation:portrait){ #scTop{left:.6rem!important;right:.6rem!important;top:var(--topB,5rem)!important} }
+@media (max-height:520px) and (orientation:landscape){ html{font-size:14px} .mkAv{width:6rem;height:8rem} .mk{gap:.3rem .8rem} .kb button{min-height:44px;height:auto} }
+@media (orientation:portrait){ #scTop{max-width:none!important} }
+@media (orientation:landscape){ #hint{max-width:min(60vw,40rem)} }
+@media (max-height:520px) and (orientation:landscape){
+  .veil.wide .card{padding:.5rem .8rem}
+  .veil.wide .card h2{font-size:1.3rem;margin:0 0 .2rem}
+  .mk{grid-template-columns:auto minmax(0,1fr) minmax(0,1.15fr);align-items:start;gap:.3rem .6rem}
+  .mkName{grid-column:auto}
+  .mkOpt .row{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:.15rem 0;padding:.15rem}
+  .sw{width:50px!important;height:50px!important;flex:none}
+  .kb{grid-template-columns:repeat(9,1fr)!important;gap:.25rem}
+  .kb button{min-height:42px}
+  .nameBox{flex-wrap:wrap;gap:.3rem}
+}
 /*ENDEXTRA*/
 </style>
 </head>
@@ -443,6 +480,9 @@ try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) { }
 function say(text, o = {}) {
   if (!S || !S.set || S.set.read === false && !o.tannoy) return;
   if (o.tannoy && S.set.tannoy === false) return;
+  const clean = text.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '');
+  // inside the tablet app the phone's own voice speaks (the app has no web speech)
+  if (window.AndroidTTS) { try { AndroidTTS.speak(clean); } catch (e) { } return; }
   try {
     const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, ''));
     if (VOICE) u.voice = VOICE; u.lang = (VOICE && VOICE.lang) || 'en-GB'; u.rate = o.rate || .95; u.pitch = o.pitch || 1.05; u.volume = .9;
@@ -451,6 +491,8 @@ function say(text, o = {}) {
 }
 let lastTannoy = -1e9; const tanCool = {};
 function tannoy(key, text, force = false) {
+  // never talk over a treatment or a lesson
+  if (document.body.classList.contains('inScene') || ($('school') && !$('school').classList.contains('hide'))) return false;
   const now = performance.now() / 1000;
   if (!force) { if (now - lastTannoy < (TEST ? 0 : 80)) return false; if (tanCool[key] && now - tanCool[key] < 240) return false; }
   lastTannoy = now; tanCool[key] = now;
@@ -664,7 +706,7 @@ const ZONES = {
 };
 const ROOMS = {
   waiting: { name: 'Waiting Room', col: '#3cbf98', floor: ['#e6fbf2', '#d4f4e6'], wall: '#c9f0de', min: [3, 3], tile: 30, gems: 2, hosp: 1 },
-  treatment: { name: 'Treatment Room', col: '#ff6fa5', floor: ['#ffe9f2', '#ffdcea'], wall: '#ffd0e2', min: [3, 3], tile: 60, gems: 5, hosp: 1, needs: 'table' },
+  treatment: { name: 'Treatment Room', col: '#ff6fa5', floor: ['#ffe9f2', '#ffdcea'], wall: '#ffd0e2', min: [3, 3], tile: 60, gems: 0, hosp: 1, needs: 'table' },
   recovery: { name: 'Recovery Room', col: '#9a7be8', floor: ['#f0eaff', '#e6ddff'], wall: '#ddd0ff', min: [3, 3], tile: 40, gems: 3, hosp: 1, needs: 'bed', beds: true, sp: ['dog', 'bunny', 'hamster'] },
   toilet: { name: 'Toilets', col: '#3aa6e0', floor: ['#e6f5ff', '#d6eeff'], wall: '#cbe8fb', min: [2, 2], tile: 40, gems: 1, hosp: 1, needs: 'loo' },
   staff: { name: 'Staff Room', col: '#e08a3a', floor: ['#fff1e0', '#ffe6cc'], wall: '#ffdcb8', min: [3, 2], tile: 40, gems: 2, hosp: 1, needs: 'sofa' },
@@ -740,7 +782,7 @@ const GOALS = [
   { id: 'bigger', t: 'Make the Waiting Room bigger', how: 'Tap 🔨, then Bigger, then the Waiting Room.', test: s => s.stats.extended >= 1, h: 'build', coins: 80, gems: 1 },
   { id: 'vend', t: 'Buy a snack machine', how: 'Tap 🔨, Things, Snack machine.', test: s => count(s, 'vending') >= 1, h: 'build', coins: 60 },
   { id: 'nurse', t: 'Hire a nurse', how: 'Tap 👩‍⚕️ and choose a nurse.', test: s => s.staff.some(x => x.role === 'nurse'), h: 'staff', coins: 50 },
-  { id: 'loo2', t: 'Add another toilet', how: 'Make the Toilets bigger, then add a toilet.', test: s => count(s, 'loo') >= 2, h: 'build', coins: 60 },
+  { id: 'loo2', t: 'Add another toilet', how: 'Tap 🔨, then Things, then the toilet.', test: s => count(s, 'loo') >= 2, h: 'build', coins: 60 },
   { id: 'help12', t: 'Help 12 pets', how: 'Keep treating pets!', test: s => s.helped >= 12, h: 'room:treatment', coins: 100, gems: 2 },
   { id: 'school', t: 'Visit Vet School', how: 'Tap the purple school by the car park.', test: s => s.school.visited, h: 'school', coins: 50 },
   { id: 'badge1', t: 'Earn a badge at Vet School', how: 'Do 3 lessons for one badge.', test: s => badgeCount(s) >= 1, h: 'school', coins: 100, gems: 2 },
@@ -755,7 +797,7 @@ const GOALS = [
   { id: 'move3', t: 'Save 6,000 coins to move', how: 'Move to Sunny Hills!', test: s => s.hosp >= 3, h: 'target', gems: 4 },
   { id: 'catc', t: 'Build Cat Corner', how: 'Earn the Cat Care badge first.', test: s => roomCount(s, 'catcorner') >= 1, h: 'build', coins: 150 },
   { id: 'grad', t: 'Graduate from Vet School', how: 'Earn all 8 badges, then the final test.', test: s => s.rank >= 2, h: 'school', coins: 300, gems: 5 },
-  { id: 'hirevet', t: 'Hire another vet', how: 'Tap 👩‍⚕️ and choose a vet.', test: s => s.staff.filter(x => x.role === 'vet').length >= 1, h: 'staff', coins: 150 },
+  { id: 'hirevet', t: 'Hire another vet', how: 'Tap 👩‍⚕️ and choose a vet.', test: s => s.staff.filter(x => x.role === 'vet' && !x.boss).length >= 1, h: 'staff', coins: 150 },
   { id: 'move4', t: 'Save 12,000 coins to move', how: 'Move to Rainbow City!', test: s => s.hosp >= 4, h: 'target', gems: 5 },
   { id: 'stable', t: 'Build a Stable', how: 'Earn Farm Friend, then tap 🔨 Rooms.', test: s => roomCount(s, 'stable') >= 1, h: 'build', coins: 200 },
   { id: 'help200', t: 'Help 200 pets', how: 'You are a super vet!', test: s => s.helped >= 200, h: '', coins: 300, gems: 5 },
@@ -806,7 +848,7 @@ function layoutStart(s) {
 }
 function saveGame() {
   if (!S) return;
-  S.saveVis = RT.visitors.filter(v => v.inside && !v.leaving).map(v => ({ pet: v.pet, look: v.look, h: v.h, svc: v.svc, emerg: v.emerg, booked: true, coll: v.coll }));
+  S.saveVis = RT.visitors.filter(v => v.inside && !v.leaving && !v.done).map(v => ({ pet: v.pet, look: v.look, h: v.h, svc: v.svc, emerg: v.emerg, booked: true, coll: v.coll }));
   S.cam = { x: cam.x, y: cam.y, s: cam.s, w: innerWidth, h: innerHeight };
   store.set(SAVE + S.id, S);
   const m = metaList().filter(x => x.id !== S.id); m.push({ id: S.id, name: S.name, look: S.look, rank: S.rank, hosp: S.hosp, coins: S.coins, helped: S.helped, t: Date.now() });
@@ -1170,7 +1212,9 @@ function thinkSlot(s, g) {
   const helper = staffIn(room, role);
   s.wait += g;
   const youHere = viewRoom === room.id;
-  const mayHelp = helper && (!needsYou(v) || s.wait > 120) && !(youHere && s.wait < 8 && !s.by);
+  const busyQ = RT.visitors.filter(o => !o.done && !o.leaving && o.svc === v.svc && (WAITING.has(o.st) || o.st === 'inSvc')).length;
+  const bossOk = !helper || !helper.st.boss || s.by === helper || (!youHere && (s.wait > 90 || busyQ >= 4));
+  const mayHelp = helper && bossOk && (!needsYou(v) || s.wait > 120) && !(youHere && s.wait < 8 && !s.by);
   if (mayHelp) {
     s.by = helper; const cond = CONDS[v.pet.cond] || { time: 20 };
     s.prog += g * (1 + .15 * (helper.st.lvl || 1)) / (cond.time || 20) * (helper.tired ? .6 : 1);
@@ -1188,7 +1232,7 @@ function serviceDone(v, stars, who) {
   if (who && who.st) { who.st.xp = (who.st.xp || 0) + 1; if (who.st.xp >= 8 * (who.st.lvl || 1) && (who.st.lvl || 1) < 5) { who.st.lvl = (who.st.lvl || 1) + 1; who.st.xp = 0; toast(`⭐ ${esc(who.st.name)} got better at their job!`); } }
   if (v.emerg) { S.stats.emerg++; const g = hasBadge(S, 'emerg') ? 4 : 2; S.gems += g; sfx('gem'); toast(`🚑 ${esc(v.pet.name)} is safe! +${g} ${gemSVG.replace('<svg', '<svg width="28" height="28"')}`); }
   // stay the night?
-  const roomType = SPECIES[v.pet.sp].room; const canStay = roomsOfType(roomType).some(r => itemsIn(r).some(i => ['bed', 'straw'].includes(i.type)));
+  const roomType = SPECIES[v.pet.sp].room; const freeBeds = roomsOfType(roomType).flatMap(r => itemsIn(r).filter(i => ['bed', 'straw'].includes(i.type) && !i.pet)).length - S.carrier.filter(p => SPECIES[p.sp].room === roomType).length; const canStay = freeBeds > 0;
   if (!groom && canStay && Math.random() < (cond.stay || 0)) {
     S.carrier.push({ id: uid('pet'), sp: v.pet.sp, col: v.pet.col, name: v.pet.name, cond: v.pet.cond, look: v.look, since: S.time, day: S.day });
     v.leftPet = true; toast(`🌙 ${esc(v.pet.name)} needs a bed tonight`); renderCarrier();
@@ -1335,7 +1379,7 @@ function simTick(dtReal) {
   let rate = 2 * SPEEDS[S.speed];
   const night = S.time >= CLOSE || S.time < OPEN;
   const insideNow = RT.visitors.some(v => v.inside && !v.leaving && !v.coll);
-  const holds = night && (S.carrier.length || unhappyPets().length || RT.visitors.some(v => v.emerg && !v.done) || (S.time >= CLOSE && !t.summary));
+  const holds = night && (S.carrier.length || RT.visitors.some(v => v.emerg && !v.done) || (S.time >= CLOSE && !t.summary));
   if (night && !insideNow && !holds) rate *= 6;
   if (S.time >= NIGHTHOLD && holds) rate = 0;
   if (S.time >= CLOSE && !t.summary && !insideNow && !RT.visitors.some(v => !v.leaving && !v.coll && !v.dead)) { t.summary = true; endOfDay(); }
@@ -1354,6 +1398,7 @@ function simTick(dtReal) {
   }
   if (t.emergAt && S.time >= t.emergAt && before < t.emergAt) spawnVisitor('emerg');
   if (t.nemergAt && S.time >= t.nemergAt && before < t.nemergAt) spawnVisitor('emerg');
+  if (S.time >= CLOSE + 45 && !(t.sentHome)) { t.sentHome = true; let n = 0; for (const v of RT.visitors) if (v.inside && !v.leaving && !v.done && !v.emerg && !(SC.on && SC.o && SC.o.v === v)) { if (v.slot && v.slot.by) continue; n++; v.h = Math.max(v.h, 60); goHome(v, 'closed'); } if (n) toast('🌙 Everyone else will come back tomorrow!'); }
   if (t.hamAt && S.time >= t.hamAt && before < t.hamAt) startHamster();
   for (const c of t.collect) if (!c.done && S.time >= c.at && isOpen()) { c.done = true; const p = S.items.find(i => i.pet && i.pet.id === c.id)?.pet || S.carrier.find(q => q.id === c.id); if (p) spawnVisitor('collect', { sp: p.sp, col: p.col, name: p.name, cond: p.cond }, { look: p.look, coll: p.id }); }
   // agents
@@ -1392,7 +1437,7 @@ function dropLitter(m) { S.litter = S.litter || []; const r = roomOf(m.x, m.y); 
 function openDoors() {
   const t = today(); if (t.opened) return; t.opened = true; sfx('door');
   if (S.busy) tannoy('open', 'Good morning! It is a busy day today. Lots of pets are coming!', true);
-  else if (S.day <= 3) tannoy('open', 'Good morning! Happy Paws Animal Hospital is now open.', true);
+  else if (S.day >= 2 && S.day <= 3) tannoy('open', 'Good morning! Happy Paws Animal Hospital is now open.', true);
 }
 function newDay() {
   const t = today(); S.busy = S.day > 3 && Math.random() < .25;
@@ -1427,12 +1472,12 @@ function tannoyChecks() {
 /* ======================= RENDER (canvas) ======================= */
 const TW = 128, TH = 64;
 const cv = $('world'), cx = cv.getContext('2d');
-let DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+let DPRCAP = 1.75, DPR = Math.min(window.devicePixelRatio || 1, DPRCAP);
 const cam = { x: 0, y: 0, s: .8 };
 const P = (x, y, z = 0) => [(x - y) * TW / 2, (x + y) * TH / 2 - z];
 function toScreen(x, y, z = 0) { const p = P(x + .5, y + .5, z); return [p[0] * cam.s + cam.x, p[1] * cam.s + cam.y]; }
 function toTile(sx, sy) { const wx = (sx - cam.x) / cam.s, wy = (sy - cam.y) / cam.s; const a = wx / (TW / 2), b = wy / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
-function resize() { DPR = Math.min(window.devicePixelRatio || 1, 1.75); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; const m = $('miniC'); m.width = m.clientWidth * DPR; m.height = m.clientHeight * DPR; }
+function resize() { DPR = Math.min(window.devicePixelRatio || 1, DPRCAP); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; const m = $('miniC'); m.width = m.clientWidth * DPR; m.height = m.clientHeight * DPR; }
 /* ---- sprite cache: SVG -> Image ---- */
 const SPR = new Map();
 function sprite(key, make, vb, R = .7) {
@@ -1767,6 +1812,8 @@ function tapWorld(sx, sy) {
   const lit = (S.litter || []).findIndex(l => Math.abs(l.x + .5 - fx) < .8 && Math.abs(l.y + .5 - fy) < .8);
   if (lit >= 0) { const l = S.litter.splice(lit, 1)[0]; fxSpark(l.x, l.y); sfx('pop'); earn(1); return; }
   const it = itemAtTile(ux, uy) || itemAtTile(tx, ty);
+  // tap a sleeping pet to pick it up again (to move it to a better bed)
+  if (it && ['bed', 'straw'].includes(it.type) && it.pet) { const p = it.pet; it.pet = null; S.carrier.push(p); renderCarrier(); sfx('pop'); toast(`🧺 ${esc(p.name)} is in the carrier. Drag to a bed!`); pulse('carrier', 3000); return; }
   if (it && (!viewRoom || W.room[idx(it.x, it.y)] === viewRoom)) {
     if (ITEMS[it.type].sells && (it.stock ?? 20) <= 0) { if (S.coins >= 20) { S.coins -= 20; it.stock = 20; sfx('coin'); toast('🍪 Filled up! (-20 coins)'); } else toast('You need 20 coins'); return; }
     if (it.type === 'plant' && (it.water ?? 100) < 70) { it.water = 100; computeDecor(); fxSpark(it.x, it.y); sfx('pop'); toast('💧 Ahh, much better!'); return; }
@@ -1802,12 +1849,12 @@ function pulse(id, ms = 4000) { const el = typeof id === 'string' ? $(id) : id; 
 function enterRoom(r) {
   viewRoom = r.id; UI.roomSig = ''; UI.rpOpen = false; clearTimeout(UI.rpT); const fit = Math.min(innerWidth / ((r.w + r.d) * TW / 2 + 120), (innerHeight - 200) / ((r.w + r.d) * TH / 2 + 200));
   UI.planCam = { ...cam }; animCam(r.x + r.w / 2, r.y + r.d / 2, clamp(fit, .6, 1.8), 650, 30);
-  $('planBtn').classList.remove('hide'); $('mini').classList.add('hide'); $('side').classList.add('hide'); $('roomPanel').classList.remove('hide');
+  document.body.classList.add('inRoom'); $('planBtn').classList.remove('hide'); $('mini').classList.add('hide'); $('side').classList.add('hide'); $('roomPanel').classList.remove('hide');
   playerGoTo(r); renderRoomPanel(true);
   if (r.type === 'waiting' && !S.tut.wait) { S.tut.wait = 1; showHint('Tap people to see what they think 💭', 3500); }
 }
 function exitRoom() {
-  viewRoom = null; $('planBtn').classList.add('hide'); $('mini').classList.remove('hide'); $('side').classList.remove('hide'); $('roomPanel').classList.add('hide');
+  viewRoom = null; document.body.classList.remove('inRoom'); $('planBtn').classList.add('hide'); $('mini').classList.remove('hide'); $('side').classList.remove('hide'); $('roomPanel').classList.add('hide');
   if (UI.planCam) { const c = UI.planCam; const [tx, ty] = (() => { const s = { ...cam }; Object.assign(cam, c); const t = toTile(innerWidth / 2, innerHeight / 2); Object.assign(cam, s); return t; })(); animCam(tx, ty, c.s, 550, 0); }
 }
 $('planBtn').onclick = () => { sfx('tap'); exitRoom(); };
@@ -1825,7 +1872,7 @@ function renderRoomPanel(force) {
   const ready = (r.type === 'treatment' || r.type === 'salon') && [...SLOTS.values()].find(s => s.room === r && s.v && s.v.st === 'inSvc');
   const treatB = ready ? `<button class="btn big pink pulse" id="treatBtn">${r.type === 'salon' ? '🛁 Groom' : '🩺 Treat'} ${esc(ready.v.pet.name)}!</button>` : '';
   $('roomPanel').classList.toggle('mini', !UI.rpOpen);
-  if (!UI.rpOpen) { $('roomPanel').innerHTML = `<button class="btn rnBtn" id="rpMore" style="color:${R.col}">ℹ️ ${R.name}</button>${treatB}`; return; }
+  if (!UI.rpOpen) { $('roomPanel').innerHTML = `<button class="btn rnBtn" id="rpMore" style="color:${R.col}">ℹ️ ${R.name}</button>${treatB}`; placeRoomPanel(); return; }
   let h = `<span class="rn" style="color:${R.col}">${R.name}</span>`;
   const staff = RT.staffA.filter(a => a.st.room === r.id && a.state !== 'away');
   for (const a of staff) h += `<span class="staffDot"><span class="av">${headSVG(staffLook(a.st))}</span>${esc(a.st.name.split(' ').pop())}</span>`;
@@ -1839,7 +1886,13 @@ function renderRoomPanel(force) {
   if (R.beds) { const beds = itemsIn(r).filter(i => ['bed', 'straw'].includes(i.type)); h += `<span class="info">🛏️ ${beds.filter(b => b.pet).length}/${beds.length} beds${unhappyPets().some(b => W.room[idx(b.x, b.y)] === r.id) ? ' · <b style="color:#ff6fa5">a pet is unhappy</b>' : ''}</span>`; }
   if (r.type === 'toilet') { const q = RT.visitors.filter(v => v.st === 'looQ').length; h += `<span class="info">🚽 ${itemsIn(r, 'loo').length} · queue ${q}</span>`; }
   h += `<button class="btn" id="rpThings">🛒 Things</button><button class="btn" id="rpBig">↔️ Bigger</button><button class="btn round" id="rpClose">✖</button>`;
-  $('roomPanel').innerHTML = h;
+  $('roomPanel').innerHTML = h; placeRoomPanel();
+}
+// keep the room panel clear of the Plan button
+function placeRoomPanel() {
+  const P = $('roomPanel'); P.style.left = ''; P.style.transform = ''; P.style.maxWidth = '';
+  const a = P.getBoundingClientRect(), b = $('planBtn').getBoundingClientRect();
+  if (a.left < b.right + 8 && a.bottom > b.top) { P.style.left = (b.right + 8) + 'px'; P.style.transform = 'none'; P.style.maxWidth = (innerWidth - b.right - 16) + 'px'; }
 }
 $('roomPanel').addEventListener('pointerup', e => {
   const b = e.target.closest('button'); if (!b) return; const r = W.roomById.get(viewRoom); if (!r) return; audio();
@@ -1871,7 +1924,7 @@ function layoutHud() {
   { const R = $('topR'); R.style.top = ''; const l0 = $('topL').getBoundingClientRect(), r0 = R.getBoundingClientRect(); if (r0.left < l0.right + 6) R.style.top = (l0.bottom + 6) + 'px'; }
   const tr = $('topR').getBoundingClientRect(); $('speed').style.top = (tr.bottom + 6) + 'px';
   const sp = $('speed').getBoundingClientRect(); $('side').style.top = (sp.bottom + 8) + 'px';
-  const tl = $('topL').getBoundingClientRect(); $('target').style.top = (tl.bottom + 6 + ($('topR').style.top ? tr.height + 6 : 0)) + 'px';
+  const tl = $('topL').getBoundingClientRect(); document.documentElement.style.setProperty('--topB', Math.round(tl.bottom + 6) + 'px'); $('target').style.top = (tl.bottom + 6 + ($('topR').style.top ? tr.height + 6 : 0)) + 'px';
   { const T = $('target'), g = T.getBoundingClientRect(), sp2 = $('speed').getBoundingClientRect(); if (g.right > sp2.left - 6 && g.top < sp2.bottom && g.bottom > sp2.top) T.style.top = (sp2.bottom + 6) + 'px'; }
   const tg = $('target').getBoundingClientRect(), y0 = Math.max(tg.bottom, tl.bottom) + 8;
   $('hint').style.top = y0 + 'px';
@@ -2033,6 +2086,22 @@ function afterLayout() {
   assignDefaults(); resetStaffSpots(); saveGame();
 }
 
+/* ---- gentle help when she seems stuck on the plan ---- */
+UI.lastAct = performance.now(); UI.stuck = 0;
+addEventListener('pointerdown', () => { UI.lastAct = performance.now(); UI.stuck = 0; }, true);
+function stuckHelp() {
+  if (!S || UI.mode !== 'play' || viewRoom || SC.on || $('modal').children.length || !$('school').classList.contains('hide')) { UI.lastAct = Math.max(UI.lastAct, performance.now() - 1000 * 20); return; }
+  const g = GOALS[S.goal]; if (!g) return;
+  const k = [1.4, 1, .8][clamp(Math.round(S.set.diff), 0, 2)] || 1, idle = (performance.now() - UI.lastAct) / 1000;
+  const steps = [25 * k, 50 * k, 85 * k];
+  if (UI.stuck < 3 && idle > steps[UI.stuck]) {
+    UI.stuck++;
+    if (UI.stuck === 1) pulse('todoBtn', 6000);
+    else if (UI.stuck === 2) { showMe(g.h); showHint('👉 ' + g.t, 5000); }
+    else { showMe(g.h); showHint('👉 ' + g.how, 6000); say(g.how); UI.lastAct = performance.now() - 1000 * steps[1]; UI.stuck = 1; }
+  }
+}
+
 /* ======================= PROFILES ======================= */
 const LOOKS = { skin: SKIN.length, hair: HAIR.length, style: ['long', 'bun', 'pig', 'curly', 'short'] };
 function showProfiles() {
@@ -2086,12 +2155,20 @@ function openGrownups() {
   const v = modal(`<button class="btn round x" data-x>✖</button><h2>🔒 Grown-ups</h2>
    <p class="gnote">Each vet's game saves by itself on this device. Make a backup file to keep it safe, or to move it to another device.</p>
    ${list.map(p => { const s = loadGame(p.id); const d = s ? s.set.diff : 1; return `<div class="gRow"><b>${esc(p.name)}</b><span class="seg">${['Relaxed', 'Just right', 'Challenge'].map((n, i) => `<button class="${d === i ? 'on' : ''}" data-diff="${i}" data-id="${p.id}">${n}</button>`).join('')}</span><button class="btn" data-exp="${p.id}">💾 Backup</button><button class="btn sun" data-del="${p.id}">🗑️</button></div>`; }).join('') || '<p class="gnote">No vets yet.</p>'}
-   <div style="text-align:center;margin-top:.8rem"><label class="btn mint">📥 Load a backup<input type="file" id="impF" accept=".json,application/json" hidden></label></div>`);
+   <div style="text-align:center;margin-top:.8rem;display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap"><button class="btn mint" id="impPaste">📥 Load a backup</button>${window.AndroidTTS ? '' : '<label class="btn">📂 From a file<input type="file" id="impF" accept=".json,application/json" hidden></label>'}</div>`);
   v.querySelector('[data-x]').onclick = () => { closeModal(v); showProfiles(); };
   v.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { const s = loadGame(b.dataset.id); if (!s) return; s.set.diff = +b.dataset.diff; store.set(SAVE + s.id, s); v.querySelectorAll(`[data-id="${b.dataset.id}"]`).forEach(x => x.classList.toggle('on', x === b)); sfx('tap'); });
-  v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => { const s = loadGame(b.dataset.exp); if (!s) return; const blob = new Blob([JSON.stringify({ happyPaws: 1, save: s })], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `happy-paws-${s.name}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('💾 Backup saved'); });
+  // backup: a code to copy (works in the tablet app too) plus a file where the browser allows it
+  v.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => { const s = loadGame(b.dataset.exp); if (!s) return; const code = JSON.stringify({ happyPaws: 1, save: s });
+    const c = modal(`<button class="btn round x" data-x>✖</button><h2>💾 Backup for ${esc(s.name)}</h2><p class="gnote">Copy this code and keep it somewhere safe (a note or a message to yourself). To bring the game back, use 📥 Load a backup and paste it in.</p><textarea id="bkCode" readonly style="width:100%;height:8rem;font:12px monospace;border-radius:1rem;padding:.5rem">${esc(code)}</textarea><div style="display:flex;gap:.8rem;justify-content:center;margin-top:.6rem;flex-wrap:wrap"><button class="btn mint" id="bkCopy">📋 Copy code</button>${window.AndroidTTS ? '' : '<button class="btn" id="bkFile">💾 Save as a file</button>'}</div>`);
+    c.querySelector('[data-x]').onclick = () => closeModal(c);
+    $('bkCopy').onclick = () => { const t = $('bkCode'); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } try { navigator.clipboard && navigator.clipboard.writeText(code).then(() => toast('📋 Copied!'), () => { }); } catch (e) { } if (ok) toast('📋 Copied!'); };
+    if ($('bkFile')) $('bkFile').onclick = () => { try { const blob = new Blob([code], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `happy-paws-${s.name}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('💾 Backup file made'); } catch (e) { toast('Copy the code instead'); } };
+  });
   v.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.del); const c = modal(`<h2>Delete ${esc(p.name)}?</h2><p class="gnote">This removes this vet's hospital for good.</p><div style="display:flex;gap:1rem;justify-content:center"><button class="btn sun" id="dYes">🗑️ Delete</button><button class="btn mint" id="dNo">Keep</button></div>`); $('dNo').onclick = () => closeModal(c); $('dYes').onclick = () => { store.del(SAVE + p.id); store.set(META, metaList().filter(x => x.id !== p.id)); closeAllModals(); showProfiles(); openGrownups(); }; });
-  $('impF').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); const s = j.save; if (!j.happyPaws || !s || !s.id || !Array.isArray(s.rooms)) throw 0; migrate(s); store.set(SAVE + s.id, s); const m = metaList().filter(x => x.id !== s.id); m.push({ id: s.id, name: s.name, look: s.look, rank: s.rank, hosp: s.hosp, coins: s.coins, helped: s.helped, t: Date.now() }); store.set(META, m); toast('📥 Loaded!'); closeAllModals(); showProfiles(); } catch (err) { toast('That is not a Happy Paws backup'); } }; r.readAsText(f); };
+  const importText = txt => { try { const j = JSON.parse(txt); const s = j.save; if (!j.happyPaws || !s || !s.id || !Array.isArray(s.rooms)) throw 0; migrate(s); store.set(SAVE + s.id, s); const m = metaList().filter(x => x.id !== s.id); m.push({ id: s.id, name: s.name, look: s.look, rank: s.rank, hosp: s.hosp, coins: s.coins, helped: s.helped, t: Date.now() }); store.set(META, m); toast('📥 Loaded!'); closeAllModals(); showProfiles(); } catch (err) { toast('That is not a Happy Paws backup'); } };
+  $('impPaste').onclick = () => { const c = modal(`<button class="btn round x" data-x>✖</button><h2>📥 Load a backup</h2><p class="gnote">Paste the backup code here.</p><textarea id="impCode" style="width:100%;height:8rem;font:12px monospace;border-radius:1rem;padding:.5rem"></textarea><div style="text-align:center;margin-top:.6rem"><button class="btn mint" id="impGo">📥 Load</button></div>`); c.querySelector('[data-x]').onclick = () => closeModal(c); $('impGo').onclick = () => { closeModal(c); importText($('impCode').value.trim()); }; };
+  if ($('impF')) $('impF').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(f); };
 }
 
 /* ======================= THINGS TO DO ======================= */
@@ -2111,7 +2188,8 @@ function openTodo() {
   const sm = $('showMe'); if (sm) sm.onclick = () => { closeModal(v); showMe(g.h); };
   const rg = $('readG'); if (rg) rg.onclick = () => say(`${g.t}. ${g.how}`, { force: true });
   v.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { const k = b.dataset.set; S.set[k] = !S.set[k]; sfx('tap'); closeModal(v); openTodo(); });
-  $('toProfiles').onclick = () => { saveGame(); closeAllModals(); stopGame(); showProfiles(); };
+  if (SC.on || !$('school').classList.contains('hide')) $('toProfiles').remove();
+  else $('toProfiles').onclick = () => { saveGame(); closeAllModals(); stopGame(); showProfiles(); };
   if (g) say(`${g.t}. ${g.how}`);
 }
 function fitS() { return clamp(Math.min(innerHeight / 850, innerWidth / 1100), .42, .95); }
@@ -2119,7 +2197,7 @@ function showMe(h) {
   if (!h) return;
   if ($('scene').classList.contains('hide') === false || $('school').classList.contains('hide') === false) { toast('Finish here first, then look for the glow ✨'); return; }
   const [k, arg] = h.split(':');
-  if (k === 'room') { if (viewRoom) exitRoom(); const r = S.rooms.find(q => q.type === arg); if (r) { animCam(r.x + r.w / 2, r.y + r.d / 2, Math.max(cam.s, fitS()), 600); UI.glow = { room: r.id, until: performance.now() + 6000 }; } return; }
+  if (k === 'room') { if (viewRoom) exitRoom(); const r = S.rooms.find(q => q.type === arg); const off = innerHeight > innerWidth ? 1.6 : .9; if (r) { animCam(r.x + r.w / 2 - off, r.y + r.d / 2 - off, Math.max(cam.s, fitS()), 600); UI.glow = { room: r.id, until: performance.now() + 6000 }; } return; }
   if (k === 'school') { if (viewRoom) exitRoom(); animCam(SCHOOL.x + 2, SCHOOL.y + 2, Math.max(cam.s, fitS()), 600); UI.glow = { school: 1, until: performance.now() + 6000 }; return; }
   if (k === 'build') { if (viewRoom) exitRoom(); pulse('buildBtn', 6000); return; }
   if (k === 'staff') { if (viewRoom) exitRoom(); pulse('staffBtn', 6000); return; }
@@ -2141,7 +2219,7 @@ function checkGoals() {
 /* ======================= RANKS / SCHOOL LETTER ======================= */
 function checkRank() {
   if (!S) return;
-  if (S.rank === 0 && S.helped >= 12 && !S.school.accepted) { S.school.accepted = true; S.rank = 1; letterModal(); }
+  if (S.rank === 0 && S.helped >= 12 && (S.stats.selfTreat || 0) >= 5 && !S.school.accepted) { S.school.accepted = true; S.rank = 1; letterModal(); }
   else if (S.rank === 2 && S.helped >= 150) promote(3);
   else if (S.rank === 3 && S.hosp >= 4 && S.staff.filter(x => x.role === 'vet' && !x.boss).length >= 2) promote(4);
 }
@@ -2165,16 +2243,18 @@ function checkMove() {
   t.moveAsked = true; const N = HOSPITALS[S.hosp + 1]; sfx('cheer'); confetti(80);
   const news = Object.values(ROOMS).filter(R => R.hosp === S.hosp + 1).map(R => R.name).concat(Object.values(ITEMS).filter(I => I.hosp === S.hosp + 1).map(I => I.ic + ' ' + I.name));
   simPause++;
-  const v = modal(`<h2>🏥 You saved ${fmt(H.target)} coins!</h2><div class="moveArt">${moveArt(S.hosp + 1)}</div><p class="gnote" style="font-size:1.3rem">Move to <b>${N.name}</b>?<br>It is bigger, with more space to build!${news.length ? `<br><small>New: ${news.join(' · ')}</small>` : ''}</p><p class="gnote">Your staff, badges and Paw Gems come too. You get ${coinSVG.replace('<svg', '<svg width="24" height="24"')} 1,000 to start.</p><div style="display:flex;gap:1rem;justify-content:center"><button class="btn big pink" id="mvYes">🚚 Let's move!</button><button class="btn grey" id="mvNo">Not yet</button></div>`);
+  const v = modal(`<h2>🏥 You saved ${fmt(H.target)} coins!</h2><div class="moveArt">${moveArt(S.hosp + 1)}</div><p class="gnote" style="font-size:1.3rem">Move to <b>${N.name}</b>?<br>It is bigger, with more space to build!${news.length ? `<br><small>New: ${news.join(' · ')}</small>` : ''}</p><p class="gnote">Your staff, badges and Paw Gems come too. You keep your extra coins! ${coinSVG.replace('<svg', '<svg width="24" height="24"')}</p><div style="display:flex;gap:1rem;justify-content:center"><button class="btn big pink" id="mvYes">🚚 Let's move!</button><button class="btn grey" id="mvNo">Not yet</button></div>`);
   say(`You saved ${H.target} coins! Do you want to move to ${N.name}?`, { force: true });
   $('mvNo').onclick = () => { simPause--; closeModal(v); toast('OK! Ask me again tomorrow 🌙'); };
   $('mvYes').onclick = () => { simPause--; closeModal(v); moveHospital(); };
 }
 function moveArt(h) { const c = ['#ff9ec4', '#8fd0ff', '#ffd96e', '#b9a3f0', '#9fe4d0'][h - 1] || '#ff9ec4'; return `<svg viewBox="0 0 300 150" width="300" height="150"><rect x="0" y="120" width="300" height="30" fill="#bfe8b8"/><rect x="60" y="${70 - h * 6}" width="180" height="${50 + h * 6}" rx="10" fill="#fff" stroke="${c}" stroke-width="6"/><path d="M50 ${74 - h * 6} L150 ${30 - h * 6} L250 ${74 - h * 6}z" fill="${c}"/><rect x="135" y="90" width="30" height="30" rx="6" fill="${c}"/>${Array.from({ length: h + 1 }, (_, i) => `<rect x="${80 + i * 140 / (h + 1)}" y="${80 - h * 3}" width="18" height="18" rx="4" fill="#cdeeff"/>`).join('')}<text x="150" y="${60 - h * 6}" font-size="26" text-anchor="middle">🐾</text></svg>`; }
 function moveHospital() {
-  S.hosp++; S.coins = 1000; S.day++; S.time = OPEN - 8; S.today = null; S.busy = false; S.litter = [];
+  const oldTarget = HOSPITALS[S.hosp].target || 0;
+  // pets staying over go home happy, and their owners pay
+  let paid = 0, went = 0; for (const it of S.items) if (it.pet) { paid += 30 + Math.max(0, petMood(it)) * 15; went++; } for (const p of S.carrier) { paid += 30; went++; }
+  S.hosp++; S.coins = Math.max(1000, S.coins - oldTarget) + paid; S.day++; S.time = OPEN - 8; S.today = null; S.busy = false; S.litter = [];
   // pets in beds go home happily
-  for (const it of S.items) if (it.pet) { S.helped += 0; }
   S.carrier = [];
   for (const st of S.staff) st.room = null;
   layoutStart(S); S.cam = null;
@@ -2183,7 +2263,7 @@ function moveHospital() {
   const H = HOSPITALS[S.hosp];
   const v = modal(`<h2>🎉 Welcome to ${H.name}!</h2><div class="moveArt">${moveArt(S.hosp)}</div><p class="gnote" style="font-size:1.25rem">Your new hospital starts small. Build it up!</p><div style="text-align:center"><button class="btn big pink" id="mvGo">▶ Let's go!</button></div>`);
   say(`Welcome to ${H.name}!`, { force: true }); simPause++;
-  $('mvGo').onclick = () => { simPause--; closeModal(v); tannoy('move', `Welcome to ${H.name}. We are open soon!`, true); };
+  $('mvGo').onclick = () => { simPause--; closeModal(v); tannoy('move', `Welcome to ${H.name}. We are open soon!`, true); if (went) toast(`🏡 ${went} sleepy ${went > 1 ? 'pets' : 'pet'} went home happy!`); if (S.staff.filter(x => x.role === 'vet' && !x.boss).length) setTimeout(() => { toast('🩺 Build more Treatment Rooms for your vets'); pulse('buildBtn', 5000); }, 6000); };
 }
 
 /* ======================= END OF DAY ======================= */
@@ -2205,7 +2285,7 @@ function endOfDay() {
 }
 function sleepToMorning() {
   if (S.carrier.length) { toast('Put the pets to bed first 🛏️'); pulse('carrier'); return; }
-  if (unhappyPets().length) { toast('A pet is not happy in its bed'); return; }
+  if (today().nemergAt && S.time < today().nemergAt) { S.time = today().nemergAt; toast('🚨 Wait, someone is coming!'); return; }
   if (RT.visitors.some(v => v.emerg && !v.done)) { toast('🚨 Help the emergency first!'); return; }
   if (!today().summary) return;
   S.day++; S.time = OPEN - 6; newDay(); sfx('chime'); toast(`☀️ Good morning! Day ${S.day}`);
@@ -2229,6 +2309,7 @@ function openStaff() {
   v.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { if (b.classList.contains('lock')) { sfx('oops'); toast(b.querySelector('small').textContent); return; } closeModal(v); hireFlow(b.dataset.hire); });
 }
 function hireFlow(role) {
+  if (helperCount() >= 6) { toast('You have 6 helpers'); return; }
   const R = STAFFROLE[role]; const used = new Set(S.staff.map(s => s.name));
   const cands = [0, 1, 2].map(i => { const lvl = i + 1; let n; do { n = pick(NAMES); } while (used.has(n) || used.has('Dr ' + n)); used.add(n); const look = randLook(); look.dress = false; return { role, lvl, name: role === 'vet' ? 'Dr ' + n : n, look, cost: Math.round(R.hire * (1 + (lvl - 1) * .6)) }; });
   const v = modal(`<button class="btn round x" data-x>✖</button><h2>${R.ic} Choose a ${R.name}</h2><div class="hireRow">${cands.map((c, i) => `<button class="hireC" data-i="${i}"><span class="av">${headSVG(staffLook(c))}</span><b>${esc(c.name)}</b><span>${'⭐'.repeat(c.lvl)}</span><span class="price">${coinSVG}${c.cost}</span><small>+${R.wage}/day</small></button>`).join('')}</div><p class="gnote">More ⭐ = faster at their job</p>`);
@@ -2610,6 +2691,11 @@ function restoreVisitors() {
 let running = false, lastT = 0, saveT = 0;
 function startGame(s, fresh) {
   closeAllModals(); S = s; migrate(S); clearRuntime(); UI.mode = 'play'; viewRoom = null;
+  // a clean start: nothing paused or half-open from before
+  if (SC.on) { clearInterval(SC.tick); try { clearStepUI(); } catch (e) { } SC.on = false; }
+  $('scene').classList.add('hide'); $('school').classList.add('hide'); document.body.classList.remove('inScene', 'inRoom'); simPause = 0;
+  for (const it of S.items) delete it.occ;
+  { let mx = 0; const scan = o => { if (o && typeof o.id === 'string') { const m = o.id.match(/(\d+)$/); if (m) mx = Math.max(mx, +m[1]); } }; S.items.forEach(i => { scan(i); scan(i.pet); }); S.staff.forEach(scan); S.carrier.forEach(scan); S.rooms.forEach(scan); gid = Math.max(gid, mx + 1); }
   $('profiles').classList.add('hide'); $('hud').classList.remove('hide'); $('me').classList.remove('hide');
   $('planBtn').classList.add('hide'); $('mini').classList.remove('hide'); $('side').classList.remove('hide'); $('roomPanel').classList.add('hide'); $('buildBar').classList.add('hide');
   W.dirty = true; buildGrid(); fixDoors(); buildGrid(); computeDecor(); computePath(); assignDefaults();
@@ -2634,11 +2720,13 @@ const sleepBtn = document.createElement('button'); sleepBtn.className = 'btn big
 sleepBtn.onclick = () => { audio(); sleepToMorning(); };
 function frame(now) {
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  // slow tablet? draw at a lower resolution so it stays smooth
+  if (S && !document.hidden) { frame.n = (frame.n || 0) + 1; frame.sum = (frame.sum || 0) + dt; if (frame.sum > 3) { const fps = frame.n / frame.sum; frame.n = frame.sum = 0; if (fps < 28 && DPRCAP > 1) { DPRCAP = DPRCAP > 1.3 ? 1.25 : 1; resize(); } } }
   try {
     if (S) {
       camStep(now); simTick(dt);
       draw(now);
-      if ((hudTick.t = (hudTick.t || 0) + dt) > .25) { hudTick.t = 0; hudTick(); const night = S.time >= CLOSE || S.time < OPEN - 10; sleepBtn.classList.toggle('hide', !(night && today().summary && UI.mode === 'play' && !viewRoom && !RT.visitors.some(v => v.inside && !v.leaving))); }
+      if ((hudTick.t = (hudTick.t || 0) + dt) > .25) { hudTick.t = 0; hudTick(); stuckHelp(); const night = S.time >= CLOSE || S.time < OPEN - 10; sleepBtn.classList.toggle('hide', !(night && today().summary && UI.mode === 'play' && !viewRoom && !RT.visitors.some(v => v.inside && !v.leaving))); }
       saveT += dt; if (saveT > 20) { saveT = 0; saveGame(); }
     }
   } catch (err) { console.error(err); if (TEST) throw err; }
