@@ -325,6 +325,9 @@ body.inScene #me{display:none!important}
 
 #scTray.side{left:auto;right:.6rem;bottom:auto;transform:none;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:flex-start}
 @media (max-height:520px){ .card svg{max-height:32vh;width:auto} .card{padding:.6rem 1rem} .card h2{margin:.2em 0} }
+
+#roomPanel.mini{background:none;box-shadow:none;padding:0}
+#roomPanel .rnBtn{font-size:1.05rem;min-height:3.4rem;padding:0 1rem;background:#fff}
 /*ENDEXTRA*/
 </style>
 </head>
@@ -1797,7 +1800,7 @@ function pulse(id, ms = 4000) { const el = typeof id === 'string' ? $(id) : id; 
 
 /* ======================= ROOM VIEW ======================= */
 function enterRoom(r) {
-  viewRoom = r.id; UI.roomSig = ''; const fit = Math.min(innerWidth / ((r.w + r.d) * TW / 2 + 120), (innerHeight - 200) / ((r.w + r.d) * TH / 2 + 200));
+  viewRoom = r.id; UI.roomSig = ''; UI.rpOpen = false; clearTimeout(UI.rpT); const fit = Math.min(innerWidth / ((r.w + r.d) * TW / 2 + 120), (innerHeight - 200) / ((r.w + r.d) * TH / 2 + 200));
   UI.planCam = { ...cam }; animCam(r.x + r.w / 2, r.y + r.d / 2, clamp(fit, .6, 1.8), 650, 30);
   $('planBtn').classList.remove('hide'); $('mini').classList.add('hide'); $('side').classList.add('hide'); $('roomPanel').classList.remove('hide');
   playerGoTo(r); renderRoomPanel(true);
@@ -1812,29 +1815,37 @@ function roomPanelSig(r) {
   const slot = [...SLOTS.values()].filter(s => s.room === r && s.v && s.v.st === 'inSvc').map(s => s.v.id + (s.by ? 'h' : '')).join();
   const st = RT.staffA.filter(a => a.st.room === r.id && a.state !== 'away').map(a => a.st.id).join();
   const vis = r.type === 'waiting' ? RT.visitors.filter(v => v.inside && !v.leaving && roomOf(Math.round(v.x), Math.round(v.y)) === r).map(v => v.st === 'standing' ? 's' : 'o').join('') + Math.round(hospHappy() / 5) : r.type === 'toilet' ? RT.visitors.filter(v => v.st === 'looQ').length : 0;
-  return [slot, st, vis, S.items.filter(i => i.pet).length, S.carrier.length, seatCount(S)].join('|');
+  return [UI.rpOpen ? 1 : 0, slot, st, vis, S.items.filter(i => i.pet).length, S.carrier.length, seatCount(S)].join('|');
 }
 function renderRoomPanel(force) {
   const r = W.roomById.get(viewRoom); if (!r) { exitRoom(); return; }
   const sig = roomPanelSig(r); if (!force && sig === UI.roomSig) return; UI.roomSig = sig;
-  const R = ROOMS[r.type]; let h = `<span class="rn" style="color:${R.col}">${R.name}</span>`;
+  const R = ROOMS[r.type];
+  // small by default: just the room name (and the big Treat button when a pet is ready). Tap the name for more.
+  const ready = (r.type === 'treatment' || r.type === 'salon') && [...SLOTS.values()].find(s => s.room === r && s.v && s.v.st === 'inSvc');
+  const treatB = ready ? `<button class="btn big pink pulse" id="treatBtn">${r.type === 'salon' ? '🛁 Groom' : '🩺 Treat'} ${esc(ready.v.pet.name)}!</button>` : '';
+  $('roomPanel').classList.toggle('mini', !UI.rpOpen);
+  if (!UI.rpOpen) { $('roomPanel').innerHTML = `<button class="btn rnBtn" id="rpMore" style="color:${R.col}">ℹ️ ${R.name}</button>${treatB}`; return; }
+  let h = `<span class="rn" style="color:${R.col}">${R.name}</span>`;
   const staff = RT.staffA.filter(a => a.st.room === r.id && a.state !== 'away');
   for (const a of staff) h += `<span class="staffDot"><span class="av">${headSVG(staffLook(a.st))}</span>${esc(a.st.name.split(' ').pop())}</span>`;
   if (r.type === 'treatment' || r.type === 'salon') {
     const s = [...SLOTS.values()].find(s => s.room === r && s.v && s.v.st === 'inSvc');
-    if (s) h += `<button class="btn big pink pulse" id="treatBtn">${r.type === 'salon' ? '🛁 Groom' : '🩺 Treat'} ${esc(s.v.pet.name)}!</button>`;
+    if (s) h += treatB;
     else if (!staff.length) h += `<span class="info">You can treat pets here yourself!</span>`;
     else h += `<span class="info">Waiting for the next pet…</span>`;
   }
   if (r.type === 'waiting') { const vs = RT.visitors.filter(v => roomOf(Math.round(v.x), Math.round(v.y)) === r && v.inside && !v.leaving); const stand = vs.filter(v => v.st === 'standing').length; const hap = vs.length ? Math.round(vs.reduce((p, v) => p + v.h, 0) / vs.length) : hospHappy(); h += `<span class="info">${vs.length} waiting · ${stand ? `<b style="color:#ff6fa5">${stand} standing</b>` : 'all seated'} · ${hap}% 😊</span>`; }
   if (R.beds) { const beds = itemsIn(r).filter(i => ['bed', 'straw'].includes(i.type)); h += `<span class="info">🛏️ ${beds.filter(b => b.pet).length}/${beds.length} beds${unhappyPets().some(b => W.room[idx(b.x, b.y)] === r.id) ? ' · <b style="color:#ff6fa5">a pet is unhappy</b>' : ''}</span>`; }
   if (r.type === 'toilet') { const q = RT.visitors.filter(v => v.st === 'looQ').length; h += `<span class="info">🚽 ${itemsIn(r, 'loo').length} · queue ${q}</span>`; }
-  h += `<button class="btn" id="rpThings">🛒 Things</button><button class="btn" id="rpBig">↔️ Bigger</button>`;
+  h += `<button class="btn" id="rpThings">🛒 Things</button><button class="btn" id="rpBig">↔️ Bigger</button><button class="btn round" id="rpClose">✖</button>`;
   $('roomPanel').innerHTML = h;
 }
 $('roomPanel').addEventListener('pointerup', e => {
   const b = e.target.closest('button'); if (!b) return; const r = W.roomById.get(viewRoom); if (!r) return; audio();
   if (b.id === 'treatBtn') { const s = [...SLOTS.values()].find(s => s.room === r && s.v && s.v.st === 'inSvc'); if (s) startService(s); }
+  else if (b.id === 'rpMore') { sfx('tap'); UI.rpOpen = true; clearTimeout(UI.rpT); UI.rpT = setTimeout(() => { UI.rpOpen = false; if (viewRoom) renderRoomPanel(true); }, 8000); renderRoomPanel(true); }
+  else if (b.id === 'rpClose') { sfx('tap'); UI.rpOpen = false; clearTimeout(UI.rpT); renderRoomPanel(true); }
   else if (b.id === 'rpThings') { sfx('tap'); openBuild('things', r); }
   else if (b.id === 'rpBig') { sfx('tap'); exitRoom(); startBuildMode({ k: 'extend', room: r, rect: { ...r } }); }
 });
