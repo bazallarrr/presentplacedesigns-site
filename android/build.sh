@@ -33,8 +33,8 @@ PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
   GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
   PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}
-  # per-game screen direction and microphone, from list.js (orient: "landscape", mic: true)
-  ORIENT=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.orient==='landscape'?'sensorLandscape':'portrait')")
+  # per-game screen direction and microphone, from list.js (orient: "landscape" or "any", mic: true)
+  ORIENT=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.orient==='landscape'?'sensorLandscape':g.orient==='any'?'fullSensor':'portrait')")
   MIC=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.mic?1:'')")
   # same version numbering as the arcade, so each rebuild installs as an update
 fi
@@ -75,7 +75,7 @@ fi
 # stand-alone game app: the game itself becomes the start page, with its own name and icon
 if [ -n "${SINGLE_GAME:-}" ]; then
   G="$OUT/assets/games"; tmp=$(mktemp -d)
-  sed '/<a class="home"/d' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
   rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
   sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
   python3 - "$OUT/res/drawable/icon.png" "$SINGLE_GAME" <<'PYEOF'

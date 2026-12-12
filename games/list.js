@@ -64,6 +64,7 @@ self.ARCADE_GAMES = [
     emoji: "🐾",
     colour: "#E05A9A",
     by: "Family",
-    added: "2026-12-12"
+    added: "2026-12-12",
+    orient: "any"
   }
 ];
