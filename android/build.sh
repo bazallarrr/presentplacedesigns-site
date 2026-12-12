@@ -10,6 +10,9 @@
 #   KIDS_ONLY=1               -> leave out the hidden grown-up games (for the kids' Fire tablet)
 #   SINGLE_GAME=dart-face     -> a stand-alone app of just that game (own name, icon and package),
 #                                e.g. Dart Face for grown-ups. Output: build/<Name>.apk
+#   VOICES_DIR=/path          -> bake 1.mp3 … 90.mp3 family voice recordings into Christmas Bingo,
+#                                plus calls.json ({"n": ["their words", "who said it"]}) if present
+#                                (APK only, never into the repo/website)
 #   ARCADE_KEYSTORE=/path     -> signing key (default: android/arcade.keystore, git-ignored).
 #                                Keep the same key so updates install over the old app.
 #   AAB=1                     -> also make build/<Name>.aab (Android App Bundle for Google Play),
@@ -24,12 +27,15 @@ rm -rf "$OUT" && mkdir -p "$OUT"/{assets,res,classes,gen}
 
 # version number follows the arcade version, so every new game is an upgrade
 VERSION=$(grep -o 'ARCADE_VERSION = [0-9]*' "$ROOT/games/list.js" | grep -o '[0-9]*$')
-APP_BUILD=1   # bump when only the app wrapper changes (no new games)
+APP_BUILD=0   # bump when only the app wrapper changes (no new games)
 CODE=$((VERSION * 100 + APP_BUILD))
 PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
   GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
-  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}; ORIENT=portrait
+  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}
+  # per-game screen direction and microphone, from list.js (orient: "landscape", mic: true)
+  ORIENT=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.orient==='landscape'?'sensorLandscape':'portrait')")
+  MIC=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.mic?1:'')")
   # same version numbering as the arcade, so each rebuild installs as an update
 fi
 sed -e "s/package=\"[^\"]*\"/package=\"$PKG\"/" \
@@ -37,6 +43,10 @@ sed -e "s/package=\"[^\"]*\"/package=\"$PKG\"/" \
     -e "s/android:screenOrientation=\"[^\"]*\"/android:screenOrientation=\"$ORIENT\"/" \
     -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/" \
     -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"1.$VERSION\"/" AndroidManifest.xml > "$OUT/AndroidManifest.xml"
+# microphone only for stand-alone games that record voices (never in the kids' arcade build)
+if [ -n "${MIC:-}" ]; then
+  sed -i 's|    <uses-sdk|    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-sdk|' "$OUT/AndroidManifest.xml"
+fi
 
 # resources: strings + app icon
 cp -r res/* "$OUT/res/"
@@ -65,13 +75,32 @@ fi
 # stand-alone game app: the game itself becomes the start page, with its own name and icon
 if [ -n "${SINGLE_GAME:-}" ]; then
   G="$OUT/assets/games"; tmp=$(mktemp -d)
-  sed '/class="home"/d' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  sed '/<a class="home"/d' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
   rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
   sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
-  python3 - "$OUT/res/drawable/icon.png" <<'PYEOF'
+  python3 - "$OUT/res/drawable/icon.png" "$SINGLE_GAME" <<'PYEOF'
 import sys, math
 from PIL import Image, ImageDraw
 S = 512; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+if sys.argv[2] == 'christmas-bingo':
+    # red bingo ball with a bow on a night-blue tile
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(16, 32, 84))
+    for i in range(40):
+        x, y = (i * 137) % S, (i * 89 + 40) % S; d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(255, 255, 255, 180))
+    c, R = S / 2, S * 0.36; cy = c + 24
+    for k in range(30, 0, -1):
+        t = k / 30; col = (int(120 + 110 * (1 - t)), int(8 + 40 * (1 - t) ** 3), int(22 + 40 * (1 - t) ** 3))
+        d.ellipse((c - R * t - 10 * (1 - t), cy - R * t - 14 * (1 - t), c + R * t - 10 * (1 - t), cy + R * t - 14 * (1 - t)), fill=col)
+    r2 = R * .62; d.ellipse((c - r2, cy - r2, c + r2, cy + r2), fill=(248, 250, 255))
+    from PIL import ImageFont
+    try: f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 150)
+    except Exception: f = ImageFont.load_default()
+    d.text((c, cy + 6), '25', font=f, fill=(177, 13, 34), anchor='mm')
+    g = (46, 168, 79); bx, by = c, cy - R - 6
+    d.polygon([(bx, by), (bx - 90, by - 55), (bx - 95, by + 30)], fill=g)
+    d.polygon([(bx, by), (bx + 90, by - 55), (bx + 95, by + 30)], fill=g)
+    d.ellipse((bx - 24, by - 24, bx + 24, by + 24), fill=(255, 213, 74))
+    im.save(sys.argv[1]); sys.exit(0)
 d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(43, 29, 20))
 c, R = S / 2, S * 0.40
 d.ellipse((c - R * 1.1, c - R * 1.1, c + R * 1.1, c + R * 1.1), fill=(17, 17, 17))
@@ -116,6 +145,27 @@ for game in sorted(glob.glob(play_dir + '/*.html')):
     open(game, 'w').write(src.replace('const PRESET_FACES = [];', 'const PRESET_FACES = ' + str(data).replace("'", '"') + ';'))
     print('baked %d faces into %s' % (len(data), game.split('/')[-1]))
 EOF
+fi
+
+# optional: family voice recordings for Christmas Bingo (1.mp3 … 90.mp3). APK only.
+if [ -n "${VOICES_DIR:-}" ]; then
+  python3 - "$VOICES_DIR" "$OUT/assets/games" <<'PYEOF'
+import sys, glob, os, base64, json
+vdir, gdir = sys.argv[1], sys.argv[2]
+v = {}
+for n in range(1, 91):
+    f = os.path.join(vdir, '%d.mp3' % n)
+    if os.path.exists(f): v[n] = 'data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+cf = os.path.join(vdir, 'calls.json')
+calls = json.load(open(cf)) if os.path.exists(cf) else {}
+for game in glob.glob(gdir + '/**/*.html', recursive=True):
+    src = open(game).read()
+    if 'const PRESET_VOICES = {};' in src:
+        src = src.replace('const PRESET_VOICES = {};', 'const PRESET_VOICES = ' + json.dumps(v) + ';')
+        src = src.replace('const PRESET_CALLS = {};', 'const PRESET_CALLS = ' + json.dumps(calls, ensure_ascii=False).replace('</', '<\\/') + ';')
+        open(game, 'w').write(src)
+        print('baked %d voices and %d calls into %s' % (len(v), len(calls), os.path.relpath(game, gdir)))
+PYEOF
 fi
 
 # compile

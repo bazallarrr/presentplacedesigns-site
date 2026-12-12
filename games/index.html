@@ -70,8 +70,20 @@
   title.addEventListener("contextmenu", e => e.preventDefault());
   title.addEventListener("pointerdown", () => {
     holdTimer = setTimeout(() => {
-      const secret = ARCADE_GAMES.find(g => g.hidden);
-      if (secret) location.href = "play/" + secret.file;
+      const secret = ARCADE_GAMES.filter(g => g.hidden);
+      if (secret.length === 1) location.href = "play/" + secret[0].file;
+      else if (secret.length) {
+        // more than one grown-up game: show them as tiles in place of the kids' games
+        grid.innerHTML = "";
+        secret.forEach(g => {
+          const a = document.createElement("a");
+          a.className = "tile"; a.href = "play/" + g.file; a.style.background = g.colour || "#888";
+          a.innerHTML = '<div class="emoji"></div><div class="name"></div>';
+          a.querySelector(".emoji").textContent = g.emoji || "🎲";
+          a.querySelector(".name").textContent = g.name;
+          grid.appendChild(a);
+        });
+      }
     }, 1500);
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
