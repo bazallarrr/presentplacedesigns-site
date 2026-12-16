@@ -101,6 +101,29 @@ if sys.argv[2] == 'christmas-bingo':
     d.polygon([(bx, by), (bx + 90, by - 55), (bx + 95, by + 30)], fill=g)
     d.ellipse((bx - 24, by - 24, bx + 24, by + 24), fill=(255, 213, 74))
     im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'bin-day-hero':
+    # green wheelie bin on a sunny street, hi-vis stripe
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(82, 170, 235))
+    d.ellipse((330, 40, 470, 180), fill=(255, 226, 110))
+    d.rectangle((0, 400, S, S), fill=(78, 86, 98)); d.rectangle((0, 392, S, 412), fill=(200, 206, 212))
+    m = Image.new('L', (S, S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=255)
+    d.polygon([(150, 170), (362, 170), (346, 420), (166, 420)], fill=(47, 154, 92))
+    d.rectangle((150, 170, 362, 186), fill=(36, 120, 70))
+    d.polygon([(132, 150), (380, 150), (372, 178), (140, 178)], fill=(30, 104, 60))
+    d.rounded_rectangle((210, 128, 302, 154), 10, fill=(30, 104, 60))
+    d.rectangle((158, 290, 354, 322), fill=(255, 138, 31)); d.rectangle((158, 300, 354, 310), fill=(245, 245, 245))
+    for wx in (180, 332):
+        d.ellipse((wx - 34, 398, wx + 34, 466), fill=(26, 26, 30)); d.ellipse((wx - 14, 418, wx + 14, 446), fill=(170, 176, 184))
+    im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', (S, S), 0), m))
+    im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'happy-paws':
+    # white paw print on a pink tile
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(224, 90, 154))
+    w = (255, 255, 255)
+    d.ellipse((150, 250, 362, 430), fill=w)
+    for x, y in ((118, 170), (196, 104), (296, 104), (374, 170)):
+        d.ellipse((x - 46, y - 56, x + 46, y + 56), fill=w)
+    im.save(sys.argv[1]); sys.exit(0)
 d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(43, 29, 20))
 c, R = S / 2, S * 0.40
 d.ellipse((c - R * 1.1, c - R * 1.1, c + R * 1.1, c + R * 1.1), fill=(17, 17, 17))
