@@ -75,7 +75,7 @@ fi
 # stand-alone game app: the game itself becomes the start page, with its own name and icon
 if [ -n "${SINGLE_GAME:-}" ]; then
   G="$OUT/assets/games"; tmp=$(mktemp -d)
-  sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn,.arcadeOnly{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
   rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
   sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
   python3 - "$OUT/res/drawable/icon.png" "$SINGLE_GAME" <<'PYEOF'
