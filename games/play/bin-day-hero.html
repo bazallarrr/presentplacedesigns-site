@@ -49,7 +49,7 @@ button{font-family:inherit;cursor:pointer;border:0;touch-action:manipulation}
 .players{display:flex;gap:16px;flex-wrap:wrap}
 .chipBtn{font-size:32px;font-weight:700;padding:12px 26px;border-radius:30px;background:#e6edf2;color:var(--ink);min-height:72px}
 .chipBtn.sel{background:#2fa84f;color:#fff}
-input[type=text]{font:600 32px inherit;font-family:inherit;padding:12px 20px;border-radius:24px;border:4px solid #c9d4dc;width:360px;user-select:text;-webkit-user-select:text}
+input[type=text]{font-weight:600;font-size:32px;font-family:inherit;padding:12px 20px;border-radius:24px;border:4px solid #c9d4dc;width:360px;user-select:text;-webkit-user-select:text}
 .small{font-size:26px;color:#4a6276;font-weight:500}
 /* crop */
 #crop .panel{width:1100px;text-align:center}
@@ -69,13 +69,13 @@ input[type=range]{width:520px;height:60px}
 #say{left:50%;bottom:170px;transform:translateX(-50%);font-size:38px;background:#fff;color:var(--ink);border-color:#ff8a1f;opacity:0;transition:opacity .25s;max-width:1300px;text-align:center}
 #say.on{opacity:1}
 /* bin bubble */
-#bub{position:absolute;display:none;background:#fff;color:var(--ink);border-radius:36px;padding:22px 28px;box-shadow:0 10px 0 #17304766;width:640px;pointer-events:none}
+#bub{position:absolute;display:none;background:#fff;color:var(--ink);border-radius:36px;padding:22px 28px;box-shadow:0 10px 0 #17304766;width:800px;pointer-events:none}
 #bub.on{display:block}
 #bub .items{display:flex;gap:16px;justify-content:center;margin-bottom:14px}
 #bub .it{width:120px;height:120px;border-radius:24px;background:#eef3f6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:62px;line-height:1}
 #bub .it small{font-size:20px;font-weight:600;margin-top:6px;text-align:center;line-height:1.05}
 #bub .it.bad{background:#ffe1dc;outline:5px solid #e2463a}
-#bub .opts{display:flex;justify-content:space-between;gap:12px;font-size:28px;font-weight:700}
+#bub .opts{display:flex;justify-content:space-between;gap:18px;font-size:27px;font-weight:700;white-space:nowrap}
 #bub .opts span{display:flex;align-items:center;gap:8px}
 #bub .opts .pad{width:52px;height:52px;font-size:28px}
 #bub .tbar{height:12px;border-radius:6px;background:#e6edf2;margin-top:14px;overflow:hidden}
@@ -84,6 +84,10 @@ input[type=range]{width:520px;height:60px}
 /* touch pads */
 #touch{position:absolute;inset:0;pointer-events:none;display:none}
 #touch.on{display:block}
+#stage.small #touch button{width:200px;height:200px;font-size:76px}
+#stage.small #tR{left:270px}#stage.small #tX{right:260px;bottom:130px}#stage.small #tB{right:40px;bottom:270px}#stage.small #tY{right:270px;bottom:360px}
+#stage.small #hLvl,#stage.small #hScore{margin-left:100px}
+#stage.small .home,#stage.small .pauseBtn{transform:scale(2);transform-origin:top left}
 #touch button{pointer-events:auto;position:absolute;border-radius:50%;width:150px;height:150px;font-size:56px;font-weight:700;color:#fff;background:#ffffff38;border:5px solid #ffffff88;box-shadow:none}
 #tL{left:40px;bottom:40px}#tR{left:220px;bottom:40px}
 #tA{right:40px;bottom:40px;background:#2fa84fbb!important}#tX{right:220px;bottom:110px;background:#2b6fd6bb!important}
@@ -195,8 +199,8 @@ input[type=range]{width:520px;height:60px}
       <div class="btns"><button class="big go nav" data-act="next"><span class="pad pA">A</span>Next street</button><button class="big blue nav" data-act="restart"><span class="pad pX">X</span>Play again</button><button class="big nav" data-act="levels">🗺️ Streets</button></div></div>
   </div>
   <div id="toast"></div>
-  <div id="rot"><b>📱</b>Turn your phone sideways<br><small style="font-weight:500;font-size:24px">Bin Day Hero plays on its side, like the TV</small></div>
 </div></div>
+<div id="rot"><b>📱</b>Turn your phone sideways<br><small style="font-weight:500;font-size:24px">Bin Day Hero plays on its side, like the TV</small></div>
 <script>
 'use strict';
 const W = 1920, H = 1080, TAU = Math.PI * 2;
@@ -210,7 +214,7 @@ const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
 function fitStage() {
   const s = Math.min(innerWidth / W, innerHeight / H);
   stage.style.transform = `translate(${(innerWidth - W * s) / 2}px,${(innerHeight - H * s) / 2}px) scale(${s})`;
-  stage.dataset.s = s;
+  stage.dataset.s = s; stage.classList.toggle('small', s < .5); // phone: keep buttons at least ~64px
 }
 addEventListener('resize', fitStage); fitStage();
 const toStage = (cx, cy) => { const r = stage.getBoundingClientRect(), s = r.width / W; return [(cx - r.left) / s, (cy - r.top) / s]; };
@@ -285,14 +289,15 @@ const prev = {};
 let pressed = {};
 let usingPad = false, lastTouch = 0;
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Enter') { e.preventDefault(); act('addP'); } return; }
   audio(); keys[e.code] = 1; hits[e.code] = 1;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && document.activeElement?.tagName !== 'INPUT') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
-const tbtn = {};
+const tbtn = {}, thit = {}; // thit: a very quick tap still counts
 for (const [id, k] of [['tL', 'left'], ['tR', 'right'], ['tA', 'a'], ['tX', 'x'], ['tB', 'b'], ['tY', 'y']]) {
   const el = $(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); tbtn[k] = 1; lastTouch = performance.now(); usingPad = false; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
+  el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); tbtn[k] = 1; thit[k] = 1; lastTouch = performance.now(); usingPad = false; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
   const up = () => { tbtn[k] = 0; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
@@ -312,16 +317,17 @@ function readPad() {
 function pollInput() {
   const g = readPad();
   const k = c => keys[c] || hits[c] ? 1 : 0;
-  IN.left = g.left || k('ArrowLeft') || k('KeyA') || tbtn.left || 0;
-  IN.right = g.right || k('ArrowRight') || k('KeyD') || tbtn.right || 0;
+  IN.left = g.left || k('ArrowLeft') || k('KeyA') || tbtn.left || thit.left || 0;
+  IN.right = g.right || k('ArrowRight') || k('KeyD') || tbtn.right || thit.right || 0;
   IN.up = g.up || k('ArrowUp') || k('KeyW');
   IN.down = g.down || k('ArrowDown') || k('KeyS');
-  IN.a = g.a || k('Space') || k('KeyZ') || tbtn.a || 0;
-  IN.x = g.x || k('KeyX') || k('KeyE') || tbtn.x || 0;
-  IN.b = g.b || k('KeyC') || k('KeyQ') || k('Backspace') || tbtn.b || 0;
-  IN.y = g.y || k('KeyV') || k('KeyR') || tbtn.y || 0;
+  IN.a = g.a || k('Space') || k('KeyZ') || tbtn.a || thit.a || 0;
+  IN.x = g.x || k('KeyX') || k('KeyE') || tbtn.x || thit.x || 0;
+  IN.b = g.b || k('KeyC') || k('KeyQ') || k('Backspace') || tbtn.b || thit.b || 0;
+  IN.y = g.y || k('KeyV') || k('KeyR') || tbtn.y || thit.y || 0;
   IN.start = g.start || k('Escape') || k('KeyP') || k('Enter');
   for (const c in hits) delete hits[c];
+  for (const c in thit) delete thit[c];
   pressed = {};
   for (const n in IN) { if (IN[n] && !prev[n]) pressed[n] = 1; prev[n] = IN[n]; }
   if (Object.keys(pressed).length) audio();
@@ -553,7 +559,7 @@ const ITEMS = {
   rec: [['📰', 'Newspaper'], ['🥫', 'Tin can'], ['🧴', 'Bottle'], ['🥛', 'Milk bottle'], ['✉️', 'Letters'], ['🥤', 'Drink can']],
   gar: [['🍂', 'Leaves'], ['🌿', 'Grass'], ['🌸', 'Flowers'], ['🌱', 'Weeds'], ['🌲', 'Twigs']],
   card: [['📦', 'Box'], ['🥚', 'Egg box'], ['🎁', 'Gift box'], ['📦', 'Big box']],
-  gla: [['🍾', 'Bottle'], ['🍶', 'Jar'], ['🍷', 'Wine bottle'], ['🧃', 'Sauce jar']],
+  gla: [['🍾', 'Bottle'], ['🍶', 'Jar'], ['🍷', 'Wine bottle'], ['🍯', 'Honey jar']],
   food: [['🍌', 'Banana skin'], ['🍎', 'Apple core'], ['🥕', 'Peelings'], ['🍞', 'Old bread']]
 };
 // silly wrong items, and the owner's excuse
@@ -562,7 +568,7 @@ const WRONG = [
   ['📺', 'Telly', "It's recycling… sort of?"], ['🍰', 'Wedding cake', "Don't ask."], ['🧱', 'Brick', 'My husband did it.'],
   ['👢', 'Welly', 'I lost the other one.'], ['🦷', 'False teeth', "Those are Gran's!"], ['🎸', 'Guitar', 'Nobody liked my songs.'],
   ['🍕', 'Greasy pizza box', "It's cardboard, isn't it?"], ['🥾', 'Old boot', 'It smelled funny.'], ['💡', 'Light bulb', "It's glass… right?"],
-  ['🐟', 'Goldfish bowl', 'Goldie moved out.'], ['🎄', 'Christmas tree', "It's garden waste!"]
+  ['🐟', 'Goldfish bowl', 'Goldie moved out.']
 ];
 
 /* ---------- Matt ---------- */
@@ -676,7 +682,7 @@ function lorry(x, y, comps, open) {
     const hx = 60 + i * 210, B = BINS[c];
     rr(hx, -318, 190, 34, 10, B.ic);
     ctx.save(); ctx.translate(hx + (i ? 190 : 0), -318); ctx.rotate((i ? 1 : -1) * (open === i ? .9 : .05)); rr(i ? -190 : 0, -16, 190, 18, 8, '#e6edf1'); ctx.restore();
-    rr(hx + 20, -270, 150, 80, 12, '#f4f6f7'); txt((i ? '▶ ' : '◀ ') + B.n, hx + 95, -218, 28, B.ic === '#2c2d33' ? '#173047' : B.ic);
+    rr(hx + 2, -270, 186, 80, 12, '#f4f6f7'); txt((i ? '▶ ' : '◀ ') + B.n, hx + 95, -218, 25, B.ic === '#2c2d33' ? '#173047' : B.ic);
   });
   rr(60, -150, 400, 60, 10, '#f4f6f7'); txt('BIN DAY HERO', 260, -106, 40, '#2f9a5c');
   poly([480, -250, 600, -250, 640, -170, 640, -30, 480, -30], '#f4f6f7');
@@ -778,7 +784,7 @@ const FACTS = [
 const MATT_LINES = {
   lift0: ['HNNNG!', 'Heavy one…', 'Lift with the knees, Matt…'], lift2: ['Easy!', 'Got it!'],
   good0: ['I did it!', 'Was that right?', 'Yesss!'], good2: ['Lovely jubbly!', 'Too easy!', 'Smooth.'],
-  bad: ['Ohh no, not again!', 'Oops…', "Big Sue's going to kill me…"],
+  bad: ['Ohh no, not again!', 'Oops…', "Big Sue's going to be cross…"],
   trip: ['Oops! Laces!', 'Whoaaa!', 'Who put that floor there?'],
   bump: ['Ow! Cone!', 'Boing…'], hop: ['My boot! Come back!', 'Ugh, wet sock!'], skid: ['Wheeeee!', 'Not the ice!'],
   refuse: ['Not in MY bin!', 'Sorry, not this one!', 'Who puts a telly in a bin?!']
@@ -797,7 +803,7 @@ function buildLevel(i) {
     const pool = ITEMS[type], n = 3 + Math.floor(rnd(seed + b * 7) * 2), items = [];
     for (let j = 0; j < n; j++) items.push(pool[Math.floor(rnd(seed + b * 11 + j) * pool.length)]);
     let wrong = -1;
-    if (b > 0 && rnd(seed + b * 13) < L.wrong) { wrong = Math.floor(rnd(seed + b * 17) * n); items[wrong] = WRONG[Math.floor(rnd(seed + b * 19) * WRONG.length)]; }
+    if (b > 0 && rnd(seed + b * 13) < L.wrong) { wrong = Math.floor(rnd(seed + b * 17) * n); const wp = type === 'gen' ? WRONG.filter(w => ['Battery', 'Telly', 'Light bulb', 'Brick'].includes(w[1])) : WRONG; items[wrong] = wp[Math.floor(rnd(seed + b * 19) * wp.length)]; }
     bins.push({ x, type, items, wrong, done: '', id: b, gran: L.gran && b === Math.floor(L.bins / 2) });
     // something between this bin and the next
     const ob = L.obs[Math.floor(rnd(seed + b * 23) * L.obs.length)];
@@ -1093,7 +1099,7 @@ function markFocus() {
   focusI = clamp(focusI, 0, it.length - 1); it[focusI].classList.add('focus'); it[focusI].scrollIntoView({ block: 'nearest' });
 }
 function menuInput() {
-  if (curScr === 'sPlay' || curScr === 'crop') return;
+  if (curScr === 'sPlay') return;
   const it = navItems(); if (!it.length) return;
   const cols = curScr === 'sLevels' ? 3 : 1;
   let moved = false;
@@ -1101,7 +1107,7 @@ function menuInput() {
   if (pressed.up || pressed.left) { focusI = (focusI - (pressed.up && cols > 1 ? cols : 1) + it.length * 3) % it.length; moved = true; }
   if (moved) { usingPad = true; markFocus(); sfx('squeak'); }
   if (pressed.a || (pressed.start && curScr === 'sPause')) { usingPad = true; const e = it[clamp(focusI, 0, it.length - 1)]; e && e.click(); }
-  if (pressed.b) { if (curScr === 'sPause') act('resume'); else if (curScr === 'sDone') act('levels'); else if (curScr !== 'sTitle') act('title'); }
+  if (pressed.b) { if (curScr === 'crop') show('sSettings'); else if (curScr === 'sPause') act('resume'); else if (curScr === 'sDone') act('levels'); else if (curScr !== 'sTitle') act('title'); }
   if (pressed.x && curScr === 'sDone') act('restart');
 }
 function pause() { $('sPause').classList.add('on'); curScr = 'sPause'; focusI = 0; markFocus(); $('bub').classList.remove('on'); updateTouch(); }
