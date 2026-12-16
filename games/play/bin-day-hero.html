@@ -80,6 +80,8 @@ input[type=range]{width:520px;height:60px}
 #bub .opts .pad{width:52px;height:52px;font-size:28px}
 #bub .tbar{height:12px;border-radius:6px;background:#e6edf2;margin-top:14px;overflow:hidden}
 #bub .tbar b{display:block;height:100%;background:#ff8a1f}
+#bub .ch{outline:6px solid #ff8a1f;border-radius:20px;padding:2px 8px;background:#fff3e2}
+#bub.gold{background:#fff7d6;box-shadow:0 0 0 6px #ffd34d,0 10px 0 #17304766}
 #bub .note{font-size:26px;text-align:center;margin-bottom:10px;font-weight:600;color:#4a6276}
 /* touch pads */
 #touch{position:absolute;inset:0;pointer-events:none;display:none}
@@ -155,7 +157,7 @@ input[type=range]{width:520px;height:60px}
       <div class="row"><label>Add a player</label><input type="text" id="pname" maxlength="14" placeholder="Name"><button class="opt nav" data-act="addP">＋ Add</button></div>
       <div class="row"><label>Sound</label><div id="vols" style="display:flex;gap:14px"></div></div>
       <div class="row"><label>On-screen buttons</label><div id="tchs" style="display:flex;gap:14px"></div></div>
-      <p class="small">Matt's photo stays on this device only. Controllers: a Backbone, PS5 or Xbox pad works. A jump · X lift · B leave/refuse · Y pull out · ◀ ▶ tip left/right.</p>
+      <p class="small">Matt's photo stays on this device only. Controllers: a Backbone, PS5 or Xbox pad works. Matt runs by himself. ◀ ▶ pick the lorry side for the next bin · A jump (hold for higher) · ▼ or X duck · B leave a bin · Y pull out a wrong thing.</p>
       <div class="btns"><button class="big nav" data-act="title"><span class="pad pB">B</span>Done</button></div></div>
   </div>
 
@@ -179,13 +181,14 @@ input[type=range]{width:520px;height:60px}
     </div>
     <div id="bub"></div>
     <div id="sue"><div id="sueT"></div><div class="nx">Press <span class="pad pA" style="width:52px;height:52px;font-size:28px">A</span></div></div>
-    <div id="touch"><button id="tL">◀</button><button id="tR">▶</button><button id="tA">A</button><button id="tX">X</button><button id="tB">B</button><button id="tY">Y</button></div>
+    <div id="touch"><button id="tL">◀</button><button id="tR">▶</button><button id="tA">A</button><button id="tX">▼</button><button id="tB">B</button><button id="tY">Y</button></div>
   </div>
 
   <div class="scr" id="sPause">
     <div class="panel" style="width:900px;text-align:center"><h2>Paused</h2>
       <div class="btns" style="flex-direction:column;align-items:center">
         <button class="big go nav" data-act="resume"><span class="pad pA">A</span>Carry on</button>
+        <button class="big nav" data-act="restartTea" id="teaBtn">☕ Start from tea break</button>
         <button class="big nav" data-act="restart">↺ Start street again</button>
         <button class="big nav" data-act="levels">🗺️ Pick a street</button>
         <a class="big nav" id="homeBtn" href="../index.html" style="text-decoration:none">🏠 Home</a>
@@ -436,7 +439,11 @@ function win(x, y, w, h, lit) {
 function backStreet() {
   const off = cam * .5, top = 520, base = 820;
   for (let b = Math.floor(off / 300) - 1; b < (off + W) / 300 + 1; b++) {
-    const x = b * 300 - off, w = 300, col = BRICK[Math.floor(rnd(b) * BRICK.length)], shop = rnd(b + 11) < .15;
+    const x = b * 300 - off, w = 300, col = BRICK[Math.floor(rnd(b) * BRICK.length)];
+    const z = ((Math.floor(b / 8) % 6) + 6) % 6, zz = ((b % 8) + 8) % 8; // the street changes as you go
+    if (z === 2) { parkBlock(x, top, base, w); continue; }
+    if (z === 4 && (zz === 3 || zz === 4)) { schoolBlock(x, top, base, w, b); continue; }
+    const shop = z === 1 ? rnd(b + 11) < .75 : rnd(b + 11) < .1;
     ctx.fillStyle = col; ctx.fillRect(x, top, w, base - top);
     ctx.fillStyle = '#00000014'; ctx.fillRect(x + w - 26, top, 26, base - top);
     ctx.fillStyle = '#ffffff10'; for (let y = top + 14; y < base; y += 28) ctx.fillRect(x, y, w, 3);
@@ -758,21 +765,203 @@ function flag(x, y) {
   rr(x - 120, y - 140, 100, 140, 10, '#6b6f78'); rr(x - 112, y - 130, 84, 70, 6, '#9fd0ec');
 }
 const starSVG = on => `<svg viewBox="0 0 100 100"><path d="M50 6l13 28 30 4-22 21 6 30-27-15-27 15 6-30L7 38l30-4z" fill="${on ? '#ffc21a' : '#d9dee2'}" stroke="#173047" stroke-width="6" stroke-linejoin="round"/></svg>`;
+/* ======================= OBSTACLE ART (runner) ======================= */
+// every function draws with its left edge at x and the ground at y
+function shadow(x, w, y) { ell(x + w / 2, y + 4, w / 2 + 8, 8, '#00000030'); }
+function hose(x, y) {
+  shadow(x, 160, y); ctx.strokeStyle = '#2fa84f'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath();
+  ctx.moveTo(x, y - 8); ctx.bezierCurveTo(x + 40, y - 30, x + 70, y + 6, x + 100, y - 10); ctx.bezierCurveTo(x + 125, y - 24, x + 140, y - 4, x + 160, y - 12); ctx.stroke();
+  rr(x + 150, y - 22, 26, 20, 5, '#f2b02a'); if (Math.sin(T * 9) > 0) ell(x + 182, y - 16, 6, 3, '#9fd8ff');
+}
+function skate(x, y, roll) {
+  shadow(x, 110, y); ctx.save(); ctx.translate(x + 55, y - 18); ctx.rotate(roll || 0);
+  rr(-55, -6, 110, 12, 6, '#e2463a'); rr(-40, -10, 80, 6, 3, '#ff9a3a');
+  ell(-34, 12, 10, 10, '#f4f4f4'); ell(34, 12, 10, 10, '#f4f4f4'); ctx.restore();
+}
+function cat(x, y, awake) {
+  shadow(x, 110, y); const br = Math.sin(T * 2) * 2;
+  ell(x + 55, y - 26 - br / 2, 52, 26 + br, '#5f6670'); ell(x + 55, y - 20, 34, 14, '#8a929c');
+  ctx.strokeStyle = '#5f6670'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 6, y - 20); ctx.quadraticCurveTo(x - 20, y - 10, x - 6, y - 2 + Math.sin(T * 3) * 4); ctx.stroke();
+  ell(x + 98, y - 40, 22, 20, '#5f6670'); poly([x + 82, y - 52, x + 86, y - 74, x + 96, y - 56], '#5f6670'); poly([x + 102, y - 56, x + 112, y - 74, x + 116, y - 50], '#5f6670');
+  if (awake) { ell(x + 92, y - 44, 4, 6, '#ffe34a'); ell(x + 106, y - 44, 4, 6, '#ffe34a'); txt('!', x + 98, y - 88, 40, '#e2463a', '#fff'); }
+  else { ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 92, y - 44, 5, .2, 2.9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 106, y - 44, 5, .2, 2.9); ctx.stroke(); txt('z', x + 124, y - 70 - (T * 20 % 20), 28, '#ffffff', '#173047'); }
+}
+function gnome(x, y) {
+  shadow(x, 60, y);
+  rr(x + 8, y - 44, 44, 44, 12, '#2b6fd6'); ell(x + 30, y - 52, 20, 20, '#f0c9a8');
+  poly([x + 12, y - 40, x + 48, y - 40, x + 30, y - 6], '#ffffff'); // beard
+  poly([x + 8, y - 60, x + 52, y - 60, x + 30, y - 100], '#e2463a'); ell(x + 30, y - 52, 3, 3, '#222');
+}
+function ball(x, y, spin) {
+  shadow(x, 60, y); ctx.save(); ctx.translate(x + 30, y - 30); ctx.rotate(spin || 0);
+  ell(0, 0, 30, 30, '#ffffff'); poly([0, -12, 11, -4, 7, 10, -7, 10, -11, -4], '#222');
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 29, 0, TAU); ctx.stroke(); ctx.restore();
+}
+function barrier(x, y) {
+  shadow(x, 150, y);
+  rr(x + 6, y - 90, 12, 90, 4, '#9aa3ab'); rr(x + 132, y - 90, 12, 90, 4, '#9aa3ab');
+  rr(x, y - 86, 150, 30, 6, '#ffffff');
+  for (let i = 0; i < 5; i++) poly([x + 10 + i * 30, y - 86, x + 26 + i * 30, y - 86, x + 14 + i * 30, y - 56, x - 2 + i * 30, y - 56], '#e2463a');
+  ell(x + 12, y - 96, 8, 8, Math.sin(T * 6) > 0 ? '#ffb020' : '#a06a10');
+}
+function boxes(x, y, fall) {
+  shadow(x, 120, y);
+  const B = (bx, by, w, h, r) => { ctx.save(); ctx.translate(bx + w / 2, by + h / 2); ctx.rotate(r); rr(-w / 2, -h / 2, w, h, 4, '#c99a5c'); rr(-w / 2, -6, w, 12, 2, '#e8cf9a'); ctx.restore(); };
+  const f = fall || 0;
+  B(x, y - 70, 120, 70, 0); B(x + 10 + f * 60, y - 130 + f * 50, 100, 60, f * .9); B(x + 24 + f * 120, y - 175 + f * 120, 72, 46, f * 1.8);
+}
+function fallenBin(x, y) {
+  shadow(x, 180, y); ctx.save(); ctx.translate(x + 30, y); ctx.rotate(-Math.PI / 2 + .05); drawBin('gen', 60, 140, { s: .9 }); ctx.restore();
+  ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍌', x + 200, y - 6); ctx.fillText('📰', x + 230, y - 4);
+}
+function trolley(x, y) {
+  shadow(x, 150, y);
+  ctx.strokeStyle = '#9aa3ab'; ctx.lineWidth = 6; ctx.strokeRect(x + 10, y - 120, 130, 80);
+  for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(x + 10 + i * 22, y - 120); ctx.lineTo(x + 10 + i * 22, y - 40); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(x + 140, y - 120); ctx.lineTo(x + 160, y - 140); ctx.stroke(); rr(x + 150, y - 146, 30, 10, 4, '#e2463a');
+  ctx.beginPath(); ctx.moveTo(x + 20, y - 40); ctx.lineTo(x + 30, y - 14); ctx.moveTo(x + 130, y - 40); ctx.lineTo(x + 120, y - 14); ctx.stroke();
+  ell(x + 30, y - 10, 10, 10, '#2a2a2a'); ell(x + 120, y - 10, 10, 10, '#2a2a2a');
+  ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🥖', x + 60, y - 112); ctx.fillText('🧻', x + 100, y - 108);
+}
+function parcel(x, y) {
+  shadow(x, 130, y);
+  rr(x, y - 110, 130, 110, 6, '#b98547'); rr(x + 56, y - 110, 18, 110, 2, '#e8d6a8');
+  rr(x + 12, y - 92, 40, 26, 3, '#ffffff'); txt('📦', x + 98, y - 60, 30, '#000');
+  txt('FRAGILE', x + 65, y - 22, 20, '#e2463a');
+}
+function bench(x, y) {
+  shadow(x, 200, y);
+  rr(x + 10, y - 40, 14, 40, 4, '#4a4f56'); rr(x + 176, y - 40, 14, 40, 4, '#4a4f56');
+  rr(x, y - 84, 200, 16, 5, '#a86b3a'); rr(x, y - 62, 200, 14, 5, '#a86b3a'); rr(x + 4, y - 128, 192, 14, 5, '#a86b3a'); rr(x + 4, y - 106, 192, 14, 5, '#a86b3a');
+}
+function wall(x, y, w) {
+  shadow(x, w, y);
+  ctx.fillStyle = TH.snow ? '#b9a08a' : '#b6744f'; ctx.fillRect(x, y - 90, w, 90);
+  ctx.fillStyle = '#00000022'; for (let r = 0; r < 4; r++) for (let c = 0; c < w / 40; c++) ctx.fillRect(x + c * 40 + (r % 2) * 20, y - 90 + r * 22, 3, 22);
+  for (let r = 1; r < 4; r++) ctx.fillRect(x, y - 90 + r * 22, w, 3);
+  rr(x - 6, y - 98, w + 12, 14, 4, TH.snow ? '#ffffff' : '#8e5a3c');
+}
+function leaves(x, y, burst) {
+  const cols = ['#d0803a', '#e2a33a', '#c9502a', '#a8682f'];
+  if (burst) { for (let i = 0; i < 14; i++) { const a = i * .9, r = burst * 160; ell(x + 85 + Math.cos(a) * r, y - 40 - Math.abs(Math.sin(a)) * r + burst * burst * 60, 12, 7, cols[i % 4]); } return; }
+  shadow(x, 170, y); for (let i = 0; i < 22; i++) ell(x + 15 + rnd(i) * 140, y - 8 - rnd(i + 9) * 36 * (1 - Math.abs(rnd(i) - .5)), 16, 9, cols[i % 4]);
+}
+function branch(x, yTop) {
+  ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 60, 120); ctx.quadraticCurveTo(x + 20, yTop - 80, x + 190, yTop + 20); ctx.stroke();
+  ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x + 90, yTop - 14); ctx.lineTo(x + 130, yTop + 50); ctx.stroke();
+  for (let i = 0; i < 9; i++) ell(x + 30 + i * 22, yTop + 10 + Math.sin(i * 2) * 18 + Math.sin(T * 2 + i) * 3, 24, 16, i % 2 ? '#3b7a3f' : '#4f9a4f');
+}
+function sandcastle(x, y) {
+  shadow(x, 120, y); const s = '#e9c97a', d = '#d4ae5c';
+  rr(x, y - 50, 120, 50, 6, s); rr(x + 8, y - 86, 34, 40, 4, d); rr(x + 78, y - 86, 34, 40, 4, d); rr(x + 40, y - 70, 40, 24, 4, s);
+  rr(x + 56, y - 30, 14, 30, 6, '#b08a40'); rr(x + 92, y - 118, 3, 34, 1, '#555'); poly([x + 95, y - 118, x + 120, y - 110, x + 95, y - 102], '#e2463a');
+}
+function deckchair(x, y) {
+  shadow(x, 130, y);
+  ctx.strokeStyle = '#a86b3a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x + 10, y); ctx.lineTo(x + 110, y - 100); ctx.moveTo(x + 120, y); ctx.lineTo(x + 40, y - 60); ctx.stroke();
+  ctx.save(); ctx.translate(x + 30, y - 20); ctx.rotate(-.78); for (let i = 0; i < 4; i++) rr(i * 30, -16, 30, 32, 0, i % 2 ? '#ffffff' : '#2b6fd6'); ctx.restore();
+}
+function snowman(x, y) {
+  shadow(x, 110, y);
+  ell(x + 55, y - 45, 55, 48, '#ffffff'); ell(x + 55, y - 120, 40, 36, '#f4f8fb'); ell(x + 55, y - 178, 28, 26, '#ffffff');
+  poly([x + 58, y - 178, x + 92, y - 172, x + 58, y - 168], '#ff8a1f'); ell(x + 48, y - 186, 3.5, 3.5, '#222'); ell(x + 64, y - 186, 3.5, 3.5, '#222');
+  rr(x + 30, y - 152, 50, 12, 6, '#e2463a'); rr(x + 64, y - 150, 12, 36, 6, '#e2463a');
+  rr(x + 32, y - 214, 46, 10, 3, '#222'); rr(x + 38, y - 246, 34, 34, 4, '#222');
+  ell(x + 55, y - 110, 4, 4, '#222'); ell(x + 55, y - 92, 4, 4, '#222');
+}
+function sledge(x, y) {
+  shadow(x, 140, y);
+  rr(x + 6, y - 46, 128, 16, 6, '#c23b3b'); rr(x + 6, y - 28, 128, 10, 4, '#8a2a2a');
+  ctx.strokeStyle = '#9aa3ab'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 130, y - 6); ctx.quadraticCurveTo(x + 150, y - 6, x + 146, y - 30); ctx.stroke();
+  ell(x + 70, y - 68, 22, 20, '#2b6fd6'); ell(x + 70, y - 98, 16, 15, '#f0c9a8'); rr(x + 54, y - 118, 32, 12, 5, '#e2463a'); txt('Wheee!', x + 70, y - 132, 24, '#fff', '#173047');
+}
+function fox(x, y) {
+  shadow(x, 120, y); const s = Math.sin(T * 14);
+  ctx.strokeStyle = '#d86a20'; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 100, y - 40); ctx.quadraticCurveTo(x + 140, y - 60, x + 130, y - 20); ctx.stroke();
+  ell(x + 134, y - 24, 9, 9, '#ffffff');
+  ell(x + 60, y - 40, 44, 20, '#e07a2a'); ell(x + 58, y - 32, 30, 10, '#f6e2cc');
+  rr(x + 24 + s * 6, y - 26, 10, 26, 5, '#3a2a20'); rr(x + 84 - s * 6, y - 26, 10, 26, 5, '#3a2a20');
+  ell(x + 18, y - 54, 22, 18, '#e07a2a'); poly([x - 8, y - 52, x + 6, y - 44, x + 6, y - 58], '#f6e2cc'); ell(x - 6, y - 52, 4, 4, '#222');
+  poly([x + 10, y - 66, x + 16, y - 86, x + 26, y - 68], '#e07a2a'); ell(x + 14, y - 58, 3, 3, '#222');
+  ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍗', x - 14, y - 22);
+}
+function scooterKid(x, y) {
+  shadow(x, 110, y);
+  rr(x + 10, y - 16, 90, 10, 4, '#2b6fd6'); ell(x + 16, y - 8, 9, 9, '#222'); ell(x + 96, y - 8, 9, 9, '#222');
+  rr(x + 12, y - 110, 8, 96, 3, '#9aa3ab'); rr(x - 4, y - 112, 40, 8, 4, '#222');
+  rr(x + 44, y - 70, 12, 56, 6, '#3a4a6a'); rr(x + 60, y - 70, 12, 56, 6, '#3a4a6a');
+  rr(x + 38, y - 130, 40, 64, 16, '#f2b02a'); ell(x + 58, y - 150, 20, 20, '#c98e66');
+  ctx.fillStyle = '#e2463a'; ctx.beginPath(); ctx.arc(x + 58, y - 154, 22, Math.PI, 0); ctx.fill();
+  rr(x + 24, y - 120, 24, 10, 5, '#f2b02a');
+}
+function pigeons(x, y, fly) {
+  for (let i = 0; i < 4; i++) {
+    const px = x + i * 34 + (fly ? fly * (60 + i * 30) : 0), py = y - 14 - (fly ? fly * fly * (260 + i * 60) : 0), f = fly ? Math.sin(T * 20 + i) : 0;
+    ell(px, py, 16, 11, '#8a94a6'); ell(px - 12, py - 10, 8, 8, '#6f7a8e'); poly([px - 20, py - 10, px - 28, py - 8, px - 20, py - 6], '#d9a63a');
+    if (fly) { ctx.save(); ctx.translate(px, py - 4); ctx.rotate(f); poly([-6, 0, 10, 0, 0, -26], '#9aa4b6'); ctx.restore(); }
+  }
+}
+function goldGlow(x, y) {
+  const g = ctx.createRadialGradient(x, y - 100, 10, x, y - 100, 160); g.addColorStop(0, '#ffe46a99'); g.addColorStop(1, '#ffe46a00');
+  ctx.fillStyle = g; ctx.fillRect(x - 170, y - 270, 340, 340);
+  for (let i = 0; i < 6; i++) { const a = T * 2 + i * 1.05, r = 90 + Math.sin(T * 3 + i) * 14; txt('✦', x + Math.cos(a) * r, y - 100 + Math.sin(a) * r, 26, '#fff6b0'); }
+}
+// park, school and shop blocks for the back street, so long streets change as you go
+function parkBlock(x, top, base, w) {
+  ctx.fillStyle = TH.snow ? '#eef4f8' : '#6aa860'; ctx.fillRect(x, base - 120, w, 120);
+  for (let i = 0; i < 2; i++) {
+    const tx = x + 70 + i * 160;
+    rr(tx - 10, base - 160, 20, 160, 6, '#6b4a2b');
+    const c = TH.leaves ? ['#d0803a', '#e2a33a'] : TH.snow ? ['#ffffff', '#e6eef4'] : ['#3b7a3f', '#4f9a4f'];
+    ell(tx, base - 220, 80, 70, c[0]); ell(tx - 40, base - 190, 50, 40, c[1]); ell(tx + 44, base - 196, 50, 42, c[1]);
+  }
+  ctx.fillStyle = '#2a3139'; for (let i = 0; i < w; i += 24) ctx.fillRect(x + i, base - 70, 6, 70); ctx.fillRect(x, base - 66, w, 6); ctx.fillRect(x, base - 24, w, 6);
+}
+function schoolBlock(x, top, base, w, b) {
+  ctx.fillStyle = '#c9a26a'; ctx.fillRect(x, top + 30, w, base - top - 30);
+  ctx.fillStyle = '#ffffff12'; for (let y = top + 44; y < base; y += 28) ctx.fillRect(x, y, w, 3);
+  poly([x - 10, top + 34, x + w / 2, top - 40, x + w + 10, top + 34], '#6b6f78');
+  ell(x + w / 2, top - 4, 24, 24, '#f4f1ea'); ctx.strokeStyle = '#173047'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w / 2, top - 4); ctx.lineTo(x + w / 2, top - 20); ctx.moveTo(x + w / 2, top - 4); ctx.lineTo(x + w / 2 + 12, top - 4); ctx.stroke();
+  for (let i = 0; i < 3; i++) win(x + 24 + i * 92, top + 70, 70, 70, TH.night && rnd(b + i) < .4);
+  rr(x + 20, base - 200, w - 40, 40, 6, '#2b6fd6'); txt('SCHOOL', x + w / 2, base - 170, 28, '#fff');
+  rr(x + w / 2 - 40, base - 150, 80, 150, 6, '#7a3d8a');
+}
 /* ======================= LEVELS ======================= */
+// dur = rough seconds at normal speed; bins = how many bins; obs = what to jump, duck or land on
 const LEVELS = [
-  { n: 'Maple Street', th: 'sunny', comps: ['gen', 'rec'], bins: 8, wrong: 0, notToday: 0, obs: ['cone', 'puddle'], par: 90,
-    sue: ["Morning, Matt. You're late. Again.", 'Walk up to a bin and press <b>X</b> to lift it.', 'Then press <b>◀</b> or <b>▶</b> to tip it into the right side of the lorry. Black on the left, blue on the right.', 'Press <b>A</b> to jump over cones and puddles. Off you go!'] },
-  { n: 'Oak Avenue', th: 'sunny', comps: ['gen', 'rec'], bins: 10, wrong: .3, notToday: 0, obs: ['cone', 'puddle', 'banana', 'crate'], par: 110, gran: 1,
-    sue: ['Look inside every bin, Matt!', "If something's in the wrong bin, press <b>B</b> to leave it with a Sorry sticker.", 'No tellies in the recycling. Again.'] },
-  { n: 'Park Lane', th: 'autumn', comps: ['gar', 'card'], bins: 10, wrong: .3, notToday: .25, obs: ['cone', 'puddle', 'banana', 'skip'], par: 120, dog: 1,
-    sue: ["Today it's <b>garden bins</b> and <b>cardboard</b> only.", 'Any other bin: leave it with <b>B</b>. Not today!', 'Pro tip: press <b>Y</b> to pull a wrong thing out, then tip the rest for bonus points.'] },
-  { n: 'Seaside Road', th: 'windy', comps: ['rec', 'gla'], bins: 11, wrong: .35, notToday: .2, obs: ['cone', 'puddle', 'crate', 'skip'], par: 125, gull: 1,
-    sue: ['Recycling and glass today, by the sea.', 'Watch the seagulls. They love our bins more than you do.'] },
-  { n: 'Frosty Close', th: 'snow', comps: ['gen', 'food'], bins: 12, wrong: .35, notToday: .25, obs: ['ice', 'cone', 'skip', 'crate'], par: 135, gran: 1, dog: 1,
-    sue: ['Black bins and food caddies today.', "Icy pavements! Jump over the ice or you'll skid.", 'And Matt… try not to skid into the lorry this time.'] },
-  { n: 'Night Shift', th: 'night', comps: ['rec', 'card'], bins: 13, wrong: .4, notToday: .25, obs: ['cone', 'puddle', 'banana', 'crate', 'skip'], par: 140, gull: 1, gran: 1,
+  { n: 'Maple Street', th: 'sunny', comps: ['gen', 'rec'], dur: 120, bins: 20, wrong: 0, notToday: 0, gold: 1,
+    obs: ['cone', 'puddle', 'ball', 'barrier', 'skip', 'pigeons'],
+    sue: ["Morning, Matt. You're late. Again.", "The lorry won't wait! You run, it follows.", 'When a bin comes up, press <b>◀</b> or <b>▶</b> to pick the side of the lorry. Black on the left, blue on the right.', 'Press <b>A</b> to jump. <b>Hold A</b> to jump higher. Go, go, go!'] },
+  { n: 'Oak Avenue', th: 'sunny', comps: ['gen', 'rec'], dur: 150, bins: 25, wrong: .3, notToday: 0, gold: 1,
+    obs: ['gnome', 'hose', 'cat', 'cone', 'puddle', 'boxes', 'bench', 'skate', 'pigeons'],
+    sue: ['Look inside every bin, Matt!', "Something wrong in it? Press <b>B</b> to leave it with a Sorry sticker.", 'Get bins right in a row for a <b>COMBO</b>!'] },
+  { n: 'Park Lane', th: 'autumn', comps: ['gar', 'card'], dur: 180, bins: 30, wrong: .3, notToday: .22, gold: 2, dog: 1,
+    obs: ['leaves', 'bench', 'branch', 'ballDog', 'fallenBin', 'wall', 'puddle', 'pigeons'],
+    sue: ["Today it's <b>garden bins</b> and <b>cardboard</b> only.", 'Any other bin: <b>B</b> to leave it. Not today!', 'Low branches in the park. Press <b>▼</b> to duck!', 'Pro tip: <b>Y</b> pulls a wrong thing out. Then pick a side for bonus points.'] },
+  { n: 'Seaside Road', th: 'windy', comps: ['rec', 'gla'], dur: 180, bins: 32, wrong: .35, notToday: .2, gold: 2,
+    obs: ['gullSwoop', 'sandcastle', 'deckchair', 'puddle', 'trolley', 'skip', 'parcel'],
+    sue: ['Recycling and glass today, by the sea.', 'Seagulls swoop low round here. <b>▼</b> to duck!'] },
+  { n: 'Frosty Close', th: 'snow', comps: ['gen', 'food'], dur: 210, bins: 36, wrong: .35, notToday: .22, gold: 2, dog: 1,
+    obs: ['ice', 'snowman', 'sledge', 'cone', 'boxes', 'wall', 'branch'],
+    sue: ['Black bins and food caddies today.', "Ice! You'll slide. Jump it if you can.", 'Snowmen are tall. <b>Hold A</b> for a big jump.'] },
+  { n: 'Night Shift', th: 'night', comps: ['rec', 'card'], dur: 240, bins: 40, wrong: .4, notToday: .22, gold: 3,
+    obs: ['fox', 'puddle', 'fallenBin', 'trolley', 'banana', 'skip', 'scooter', 'boxes', 'gullSwoop'],
     sue: ['Night shift. Recycling and cardboard.', 'Quiet as you can, Matt… everyone is asleep.', "…Matt, that's not quiet."] }
 ];
+// w, h = size of the thing; kind: low/tall = jump it, plat = jump on it, duck = go under it, slip = slide, splash = wet sock
+const OB = {
+  cone: { w: 60, h: 92, kind: 'low' }, puddle: { w: 170, h: 6, kind: 'splash' }, ball: { w: 60, h: 60, kind: 'low' },
+  barrier: { w: 150, h: 96, kind: 'low' }, skip: { w: 220, h: 128, kind: 'plat' }, pigeons: { w: 140, h: 0, kind: 'deco' },
+  gnome: { w: 60, h: 100, kind: 'low' }, hose: { w: 170, h: 26, kind: 'low' }, cat: { w: 120, h: 64, kind: 'low' },
+  boxes: { w: 120, h: 175, kind: 'tall' }, bench: { w: 200, h: 84, kind: 'plat' }, skate: { w: 110, h: 30, kind: 'low' },
+  leaves: { w: 170, h: 46, kind: 'low' }, branch: { w: 190, h: 0, kind: 'duck' }, ballDog: { w: 90, h: 70, kind: 'low', v: 140 },
+  fallenBin: { w: 260, h: 110, kind: 'tall' }, wall: { w: 260, h: 98, kind: 'plat' },
+  gullSwoop: { w: 90, h: 0, kind: 'duck', v: 260 }, sandcastle: { w: 120, h: 118, kind: 'tall' }, deckchair: { w: 130, h: 100, kind: 'low' },
+  trolley: { w: 180, h: 140, kind: 'tall', v: 110 }, parcel: { w: 130, h: 110, kind: 'low' },
+  ice: { w: 190, h: 6, kind: 'slip' }, banana: { w: 70, h: 6, kind: 'slip' }, snowman: { w: 110, h: 250, kind: 'tall' },
+  sledge: { w: 150, h: 70, kind: 'low', v: 200 }, fox: { w: 120, h: 70, kind: 'low', v: 120 }, scooter: { w: 110, h: 150, kind: 'tall', v: 160 }
+};
 const FACTS = [
   'One recycled can saves enough energy to run a TV for about 3 hours.',
   'Glass can be recycled again and again, forever!',
@@ -782,201 +971,287 @@ const FACTS = [
   'Batteries must never go in a bin. They go to special battery recycling.'
 ];
 const MATT_LINES = {
-  lift0: ['HNNNG!', 'Heavy one…', 'Lift with the knees, Matt…'], lift2: ['Easy!', 'Got it!'],
   good0: ['I did it!', 'Was that right?', 'Yesss!'], good2: ['Lovely jubbly!', 'Too easy!', 'Smooth.'],
   bad: ['Ohh no, not again!', 'Oops…', "Big Sue's going to be cross…"],
   trip: ['Oops! Laces!', 'Whoaaa!', 'Who put that floor there?'],
-  bump: ['Ow! Cone!', 'Boing…'], hop: ['My boot! Come back!', 'Ugh, wet sock!'], skid: ['Wheeeee!', 'Not the ice!'],
-  refuse: ['Not in MY bin!', 'Sorry, not this one!', 'Who puts a telly in a bin?!']
+  bump: ['Ow!', 'Boing…', 'Who left that there?!', 'My nose!'], hop: ['My boot! Come back!', 'Ugh, wet sock!'], skid: ['Wheeeee!', 'Not the ice!', 'No brakes!'],
+  duck: ['Mind my hat!', 'Watch it, bird!'], miss: ['Missed one!', 'Wait, come back, bin!', 'Too fast!'],
+  refuse: ['Not in MY bin!', 'Sorry, not this one!', 'Who puts a telly in a bin?!'], near: ['Close one!', 'Phew!', 'Ooh, that was close!']
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 let G = null;
+const FEET = 885, MATT_SX = 640;
+const RUN_BASE = 560, RUN_RANK = 30, DIFF_SPEED = [.82, 1, 1.15], LOOK = [3, 2.3, 1.7], TRIP = [.07, .025, 0, 0];
+
 function buildLevel(i) {
   const L = LEVELS[i], seed = i * 1000 + 7, things = [], bins = [];
-  const len = 2400 + L.bins * 520;
-  let x = 1300, k = 0;
+  const len = Math.round(L.dur * RUN_BASE * 1.08);
+  // bins: mostly evenly spread, with some busy runs of 2-3 close together
+  const start = 2600, end = len - 1600, gap = (end - start) / L.bins;
+  let x = start;
   for (let b = 0; b < L.bins; b++) {
+    const busy = rnd(seed + b * 31) < .3;
+    if (b) x += busy ? gap * .45 : gap * (.95 + rnd(seed + b * 37) * .3);
+    x = Math.min(x, end - (L.bins - 1 - b) * 260);
     const r = rnd(seed + b * 3);
-    let type = L.comps[b % 2 === 0 ? 0 : 1];
+    let type = L.comps[rnd(seed + b * 41) < .5 ? 0 : 1];
     if (r < L.notToday) { const others = Object.keys(BINS).filter(t => !L.comps.includes(t)); type = others[Math.floor(rnd(seed + b * 5) * others.length)]; }
     const pool = ITEMS[type], n = 3 + Math.floor(rnd(seed + b * 7) * 2), items = [];
     for (let j = 0; j < n; j++) items.push(pool[Math.floor(rnd(seed + b * 11 + j) * pool.length)]);
     let wrong = -1;
-    if (b > 0 && rnd(seed + b * 13) < L.wrong) { wrong = Math.floor(rnd(seed + b * 17) * n); const wp = type === 'gen' ? WRONG.filter(w => ['Battery', 'Telly', 'Light bulb', 'Brick'].includes(w[1])) : WRONG; items[wrong] = wp[Math.floor(rnd(seed + b * 19) * wp.length)]; }
-    bins.push({ x, type, items, wrong, done: '', id: b, gran: L.gran && b === Math.floor(L.bins / 2) });
-    // something between this bin and the next
-    const ob = L.obs[Math.floor(rnd(seed + b * 23) * L.obs.length)];
-    const ox = x + 260;
-    if (b < L.bins - 1) {
-      if (ob === 'skip') { things.push({ k: 'skip', x: ox - 20, w: 220, h: 128 }); things.push({ k: 'lit', x: ox + 90, y: 690, n: k++ }); }
-      else if (ob === 'crate') { things.push({ k: 'crate', x: ox, w: 100, h: 92 }); things.push({ k: 'lit', x: ox + 50, y: 720, n: k++ }); }
-      else things.push({ k: ob, x: ox + 30 });
-      if (rnd(seed + b * 29) < .6) things.push({ k: 'lit', x: x + 430, y: 860, n: k++ });
+    if (b > 1 && rnd(seed + b * 13) < L.wrong) {
+      wrong = Math.floor(rnd(seed + b * 17) * n);
+      const wp = type === 'gen' ? WRONG.filter(w => ['Battery', 'Telly', 'Light bulb', 'Brick'].includes(w[1])) : WRONG;
+      items[wrong] = wp[Math.floor(rnd(seed + b * 19) * wp.length)];
     }
-    x += 520;
+    bins.push({ x: Math.round(x), type, items, wrong, done: '', choice: '', id: b, gold: false });
   }
-  if (L.gull) things.push({ k: 'gull', x: Math.floor(len * .45) });
-  if (L.dog) things.push({ k: 'dog', x: 1900 });
-  return { L, i, len, bins, things, depot: len - 300 };
+  // golden bins: always one of today's bins, nothing wrong in it, worth lots
+  for (let g = 0; g < L.gold; g++) {
+    const b = bins[Math.min(bins.length - 2, Math.floor((g + .5) / L.gold * bins.length) + 1)];
+    b.gold = true; b.wrong = -1; if (!L.comps.includes(b.type)) b.type = L.comps[g % 2];
+    b.items = b.items.map((_, j) => ITEMS[b.type][Math.floor(rnd(seed + g * 71 + b.id + j) * ITEMS[b.type].length)]);
+  }
+  // obstacles fill the gaps, kept clear of the bins
+  const clear = xx => bins.every(b => Math.abs(b.x - xx) > 420) && things.every(t => xx > t.x + ((OB[t.k] && OB[t.k].w) || 100) + 380 || xx + 300 < t.x);
+  let ox = 1500, n = 0;
+  while (ox < len - 1300) {
+    ox += 480 + rnd(seed + n * 53) * 620;
+    if (!clear(ox)) { n++; continue; }
+    const k = L.obs[Math.floor(rnd(seed + n * 59) * L.obs.length)];
+    const t = { k, x: Math.round(ox), id: n };
+    if (OB[k].kind === 'plat') { t.coins = 3 + Math.floor(rnd(n) * 3); }
+    things.push(t); n++;
+  }
+  // litter to grab, floating in arcs over some of the gaps
+  for (let j = 0; j < Math.floor(len / 2600); j++) { const lx = 2000 + j * 2600 + rnd(seed + j) * 400; if (clear(lx)) for (let q = 0; q < 3; q++) things.push({ k: 'lit', x: lx + q * 90, y: 700 - Math.sin((q + .5) / 3 * Math.PI) * 90, n: j * 3 + q }); }
+  if (L.dog) things.push({ k: 'dogJoin', x: Math.round(len * .18) });
+  things.sort((a, b) => a.x - b.x);
+  return { L, i, len, bins, things, depot: len - 500, tea: Math.round(len * .5) };
 }
-function startLevel(i) {
-  const lv = buildLevel(i);
-  const rank = rankOf(P());
-  G = {
-    ...lv, rank, x: 500, y: FEET, vy: 0, vx: 0, dir: 1, ground: true, coyote: 0, buf: 0,
-    st: 'idle', stT: 0, hold: null, holdT: 0, lx: -400, time: 0, score: 0, correct: 0, mistakes: 0, pulled: 0, litter: 0,
-    pops: [], flying: [], open: -1, openT: 0, sue: 0, ended: 0, endT: 0, dogOn: false, dogX: 0, gullT: -1, granT: -1, tripCd: 3, sayT: 0, lastHint: 0
+function newRun(i) {
+  const lv = buildLevel(i), rank = rankOf(P());
+  return {
+    ...lv, rank, x: 400, y: FEET, vy: 0, ground: true, coyote: 0, buf: 0, holdJ: 0, duck: false,
+    st: 'run', stT: 0, lx: -360, time: 0, score: 0, correct: 0, mistakes: 0, missed: 0, pulled: 0, litter: 0, golds: 0,
+    combo: 0, bestCombo: 0, jumps: 0, bumps: 0, near: 0, slow: 0, shake: 0,
+    pops: [], flying: [], dust: [], open: -1, openT: 0, sue: 0, count: 0, ended: 0, endT: 0, teaOn: 0, teaDone: false, final: false,
+    dogOn: false, dogX: 0, tripCd: 4, sayT: 0, beat: 0, beatN: 0, cp: null, banner: null
   };
-  cam = 0; TH = THEMES[lv.L.th];
-  $('hName').textContent = lv.L.n; $('hLvl').firstChild.nodeValue = 'Street ' + (i + 1) + ' ';
-  $('hComp').innerHTML = 'Today: ' + lv.L.comps.map((c, j) => `<b>${j ? '▶' : '◀'} <i style="background:${BINS[c].ic}"></i>${BINS[c].n}</b>`).join('');
-  $('hRank').textContent = RANKS[rank].ic + ' ' + RANKS[rank].n + ' Matt';
-  $('hTime').classList.toggle('hide', SAVE.diff === 0);
-  show('sPlay');
-  sueSay(0);
 }
-const FEET = 885;
+function startLevel(i, fromTea) {
+  const old = G;
+  G = newRun(i);
+  if (fromTea && old && old.cp && old.i === i) {
+    Object.assign(G, old.cp); G.x = G.tea + 40; G.lx = G.x - 760; G.teaDone = true; G.cp = old.cp;
+    for (const b of G.bins) if (b.x < G.x) b.done = 'skip';
+    for (const t of G.things) if (t.x < G.x) t.passed = 1;
+  }
+  cam = clamp(G.x - MATT_SX, 0, G.len - W); TH = THEMES[G.L.th];
+  $('hName').textContent = G.L.n; $('hLvl').firstChild.nodeValue = 'Street ' + (i + 1) + ' ';
+  $('hComp').innerHTML = 'Today: ' + G.L.comps.map((c, j) => `<b>${j ? '▶' : '◀'} <i style="background:${BINS[c].ic}"></i>${BINS[c].n}</b>`).join('');
+  $('hRank').textContent = RANKS[G.rank].ic + ' ' + RANKS[G.rank].n + ' Matt';
+  $('hTime').classList.remove('hide');
+  show('sPlay');
+  if (G.teaDone) G.count = 3.2; else sueSay(0);
+}
 function sueSay(n) {
   G.sue = n + 1;
-  const lines = G.L.sue;
-  if (n >= lines.length) { G.sue = 0; $('sue').classList.remove('on'); sfx('horn'); return; }
+  const lines = G.teaOn ? G.teaLines : G.L.sue;
+  if (n >= lines.length) { G.sue = 0; G.teaOn = 0; $('sue').classList.remove('on'); G.count = 3.2; return; }
   $('sueT').innerHTML = '<b>Big Sue:</b> ' + lines[n]; $('sue').classList.add('on');
 }
-function say(t, who = 'Matt') { const e = $('say'); e.textContent = (who ? who + ': ' : '') + t; e.classList.add('on'); G.sayT = 2.6; }
-function pop(x, y, t, c = '#ffd34d') { G.pops.push({ x, y, t, c, a: 0 }); }
+function say(t, who = 'Matt') { const e = $('say'); e.textContent = (who ? who + ': ' : '') + t; e.classList.add('on'); G.sayT = 2.2; }
+function pop(x, y, t, c = '#ffd34d', big) { G.pops.push({ x, y, t, c, a: 0, big }); }
+function banner(t, c = '#ffd34d') { G.banner = { t, c, a: 0 }; }
 
-/* ---------- solid things: skips and crates ---------- */
-function solids() { return G.things.filter(t => t.k === 'skip' || t.k === 'crate'); }
-function groundAt(x, w = 30) {
-  let g = FEET;
-  for (const s of solids()) if (x + w > s.x && x - w < s.x + s.w) g = Math.min(g, FEET - s.h);
-  return g;
+/* ---------- speed ---------- */
+function runSpeed() {
+  const prog = G.x / G.len;
+  let s = (RUN_BASE + G.rank * RUN_RANK) * DIFF_SPEED[SAVE.diff] * (1 + .2 * prog);
+  if (G.final) s *= 1.12;
+  if (G.slow > 0) s *= .45 + .55 * (1 - G.slow);
+  if (G.st === 'hop') s *= .7;
+  if (G.st === 'skid') s *= 1.25;
+  return s;
 }
-const LIFT_T = [.95, .6, .4, .25], SPEED = [480, 540, 600, 660], TRIP = [.09, .03, 0, 0];
+/* ---------- the next bin to decide on ---------- */
+function nextBin() { return G.bins.find(b => !b.done && b.x > G.x - 40); }
+function activeBin() { const b = nextBin(); return b && (b.x - G.x) < LOOK[SAVE.diff] * runSpeed() ? b : null; }
+const nearBin = () => activeBin(); // name kept for the test hooks
 
-function nearBin() {
-  let best = null, bd = 120;
-  for (const b of G.bins) { if (b.done) continue; const d = Math.abs(b.x - G.x); if (d < bd) { bd = d; best = b; } }
-  return best;
+/* ---------- drum beat that speeds up with Matt ---------- */
+function beatTick(dt) {
+  if (!AC || !SAVE.vol) return;
+  const bps = runSpeed() / RUN_BASE * 4.2; // eighth notes per second
+  G.beat += dt * bps;
+  while (G.beat >= 1) {
+    G.beat -= 1; const n = G.beatN++ % 16;
+    if (n % 4 === 0) tone(110, .16, 'sine', .22, 45);
+    if (n % 8 === 4) noise(.12, .09, 1800, .8);
+    noise(.03, n % 2 ? .02 : .035, 7000, 1);
+    const bass = [55, 55, 82, 73][Math.floor(n / 4)];
+    if (n % 2 === 0) tone(bass * (G.final ? 1.5 : 1), .14, 'triangle', .05);
+  }
 }
+
 function update(dt) {
   T += dt;
   if (!G || curScr !== 'sPlay') return;
   if (pressed.start) { pause(); return; }
-  if (G.sue) { if (pressed.a || pressed.x) sueSay(G.sue); return; }
-  if (G.ended) { G.endT += dt; G.st = 'dance'; if (G.endT > 2.2 && G.ended === 1) { G.ended = 2; finish(); } return; }
+  G.pops.forEach(p => p.a += dt); while (G.pops.length && G.pops[0].a > 1.4) G.pops.shift();
+  if (G.banner) { G.banner.a += dt; if (G.banner.a > 2) G.banner = null; }
+  if (G.sue) { if (pressed.a) sueSay(G.sue); G.st = 'idle'; return; }
+  if (G.count > 0) {
+    const before = Math.ceil(G.count); G.count -= dt; const after = Math.ceil(G.count);
+    if (after !== before) { if (after > 0) tone(660, .15, 'square', .08); else { tone(1320, .4, 'square', .08); sfx('horn'); } }
+    G.st = 'idle'; return;
+  }
+  if (G.ended) { G.endT += dt; G.st = 'dance'; if (G.endT > 2.4 && G.ended === 1) { G.ended = 2; finish(); } return; }
   G.time += dt;
   G.sayT -= dt; if (G.sayT <= 0) $('say').classList.remove('on');
   G.openT -= dt; if (G.openT <= 0) G.open = -1;
-  const busy = ['lift', 'hold', 'tip', 'refuse', 'bump', 'trip', 'skid'].includes(G.st);
-  // timed states
-  if (G.stT > 0) {
-    G.stT -= dt;
-    if (G.stT <= 0) {
-      if (G.st === 'lift') { G.st = 'hold'; G.holdT = SAVE.diff === 2 ? 4 : 0; }
-      else if (G.st !== 'hold') G.st = 'idle';
-    }
+  G.slow = Math.max(0, G.slow - dt * .8); G.shake = Math.max(0, G.shake - dt);
+  beatTick(dt);
+  if (G.stT > 0) { G.stT -= dt; if (G.stT <= 0) G.st = 'run'; }
+  const sp = runSpeed();
+  // --- bin choices: ◀ ▶ pick a side, B leave, Y pull out ---
+  const ab = activeBin();
+  if (ab) {
+    if (pressed.left) { ab.choice = 'L'; sfx('pop'); }
+    if (pressed.right) { ab.choice = 'R'; sfx('pop'); }
+    if (pressed.b) { ab.choice = 'B'; sfx('pop'); }
+    if (pressed.y) pullOut(ab);
   }
-  if (G.st === 'hold') holding(dt);
-  // movement
-  const sp = SPEED[G.rank] * (G.st === 'hop' ? .55 : 1);
-  let want = 0;
-  if (!busy || G.st === 'hop') { if (IN.left) want -= 1; if (IN.right) want += 1; }
-  if (G.st === 'skid') G.vx = G.dir * sp * 1.2;
-  else G.vx += (want * sp - G.vx) * Math.min(1, dt * (G.ground ? 14 : 6));
-  if (want) G.dir = want;
-  // jump with grace time
-  if (pressed.a && G.st !== 'hold' && G.st !== 'lift') G.buf = .14;
-  G.buf -= dt; G.coyote = G.ground ? .12 : G.coyote - dt;
-  if (G.buf > 0 && G.coyote > 0 && !['tip', 'refuse', 'bump', 'trip'].includes(G.st)) { G.vy = -1380; G.ground = false; G.coyote = 0; G.buf = 0; sfx('jump'); if (G.st === 'skid' || G.st === 'hop') G.st = 'idle'; }
-  G.vy += 3300 * dt;
-  let nx = G.x + G.vx * dt;
-  // blocked by the sides of skips and crates
-  for (const s of solids()) {
-    const top = FEET - s.h;
-    if (G.y > top + 4 && nx + 30 > s.x && nx - 30 < s.x + s.w) { nx = G.x < s.x ? s.x - 30 : s.x + s.w + 30; G.vx = 0; }
-  }
-  G.x = clamp(nx, 120, G.len - 100);
+  // --- jump (hold A to go higher), duck with ▼ ---
+  if (pressed.a) G.buf = .14;
+  G.buf -= dt; G.coyote = G.ground ? .1 : G.coyote - dt;
+  G.duck = !!(IN.down || IN.x) && G.ground && !['trip', 'bump'].includes(G.st);
+  if (G.buf > 0 && G.coyote > 0 && !['trip', 'bump'].includes(G.st)) { G.vy = -1060; G.ground = false; G.coyote = 0; G.buf = 0; G.holdJ = .26; sfx('jump'); if (G.st === 'skid' || G.st === 'hop') G.st = 'run'; }
+  G.holdJ -= dt;
+  G.vy += (IN.a && G.holdJ > 0 && G.vy < 0 ? 1650 : 3300) * dt;
+  // --- move forward, never stopping ---
+  G.x += sp * dt;
   let ny = G.y + G.vy * dt;
   const gnd = groundAt(G.x);
-  if (ny >= gnd && G.vy >= 0) { if (!G.ground && G.vy > 900) sfx('land'); ny = gnd; G.vy = 0; G.ground = true; }
-  else if (ny < gnd) G.ground = false;
+  if (ny >= gnd && G.vy >= 0) { if (!G.ground && G.vy > 900) { sfx('land'); for (let i = 0; i < 6; i++) G.dust.push({ x: G.x - 20 + i * 8, y: gnd, a: 0, v: (i - 3) * 40 }); } ny = gnd; G.vy = 0; G.ground = true; }
+  else if (ny < gnd - 1) G.ground = false;
   G.y = ny;
-  if (!busy && G.st !== 'hop') G.st = !G.ground ? 'jump' : Math.abs(G.vx) > 40 ? 'run' : 'idle';
+  if (!['tip', 'refuse', 'bump', 'trip', 'hop', 'skid'].includes(G.st)) G.st = !G.ground ? 'jump' : G.duck ? 'duck' : 'run';
+  if (G.ground && G.st === 'run' && Math.random() < dt * 8) G.dust.push({ x: G.x - 30, y: FEET, a: 0, v: -60 });
+  G.dust.forEach(d => { d.a += dt; d.x += d.v * dt; }); while (G.dust.length && G.dust[0].a > .6) G.dust.shift();
   // trainee trips over his laces now and then
   G.tripCd -= dt;
-  if (G.st === 'run' && G.ground && G.tripCd < 0 && Math.random() < TRIP[G.rank] * dt * (SAVE.diff === 0 ? .5 : 1)) { G.st = 'trip'; G.stT = .7; G.tripCd = 4; sfx('boing'); say(pick(MATT_LINES.trip)); }
-  // hazards on the pavement
+  if (G.st === 'run' && G.ground && G.tripCd < 0 && Math.random() < TRIP[G.rank] * dt * (SAVE.diff === 0 ? .5 : 1)) { G.st = 'trip'; G.stT = .6; G.tripCd = 6; G.slow = .5; sfx('boing'); say(pick(MATT_LINES.trip)); }
+  // --- obstacles ---
   for (const t of G.things) {
-    const d = G.x - t.x;
-    if (t.k === 'cone' && G.ground && Math.abs(d) < 46 && G.y >= FEET - 2 && !t.hit) { t.hit = 1; G.st = 'bump'; G.stT = .8; G.vx = -G.dir * 300; G.x -= G.dir * 40; sfx('boing'); say(pick(MATT_LINES.bump)); setTimeout(() => t.hit = 0, 1500); }
-    if (t.k === 'puddle' && G.ground && Math.abs(d) < 70 && !t.hit && G.st !== 'hop') { t.hit = 1; G.st = 'hop'; G.stT = 1.4; sfx('splash'); say(pick(MATT_LINES.hop)); setTimeout(() => t.hit = 0, 2500); }
-    if ((t.k === 'banana' || t.k === 'ice') && G.ground && Math.abs(d) < 50 && !t.hit && Math.abs(G.vx) > 100) { t.hit = 1; G.st = 'skid'; G.stT = .8; sfx('skid'); say(pick(MATT_LINES.skid)); setTimeout(() => t.hit = 0, 2500); }
-    if (t.k === 'lit' && !t.got && Math.abs(d) < 60 && Math.abs((G.y - 120) - (t.y - 30)) < 140) { t.got = 1; G.score += 10; G.litter++; sfx('pop'); pop(t.x, t.y - 60, '+10', '#7fd6c4'); }
-    if (t.k === 'gull' && G.gullT < 0 && d > -300 && !t.done) { t.done = 1; G.gullT = 0; say("Oi! Come back with my crisps!"); sfx('squeak'); }
-    if (t.k === 'dog' && !G.dogOn && Math.abs(d) < 200) { G.dogOn = true; G.dogX = t.x; say('Aww, he wants to help!'); }
+    if (t.x > G.x + 2400) break;
+    const o = OB[t.k];
+    if (o && o.v && !t.hit && t.x - G.x < 1900 && t.x > G.x - 600) t.x -= o.v * dt; // coming towards Matt
+    if (t.k === 'lit') { if (!t.got && Math.abs(G.x - t.x) < 70 && Math.abs((G.y - 150) - t.y) < 150) { t.got = 1; G.score += 10; G.litter++; sfx('pop'); pop(t.x, t.y - 50, '+10', '#7fd6c4'); } continue; }
+    if (t.k === 'dogJoin') { if (!G.dogOn && G.x > t.x) { G.dogOn = true; G.dogX = G.x - 600; say('Aww, a dog wants to help!'); } continue; }
+    if (!o) continue;
+    if (t.k === 'pigeons') { if (!t.fly && t.x - G.x < 260) { t.fly = .001; sfx('squeak'); } if (t.fly) t.fly += dt; continue; }
+    if (t.hit) { t.hitA = (t.hitA || 0) + dt; continue; }
+    if (t.passed) continue;
+    const over = G.x + 30 > t.x && G.x - 30 < t.x + o.w;
+    if (o.kind === 'duck') {
+      const mattTop = G.y - (G.st === 'duck' ? 140 : 255);
+      if (over && mattTop < 730) hitThing(t, o);
+      else if (G.x - 30 > t.x + o.w) { t.passed = 1; if (G.st === 'duck') { G.score += 25; pop(G.x, G.y - 300, 'Ducked! +25', '#7fd6c4'); } }
+      continue;
+    }
+    if (o.kind === 'plat') {
+      const top = FEET - o.h;
+      if (over && G.y > top + 16) hitThing(t, o);
+      else if (t.coins && over && G.y <= top + 2 && G.ground) { G.score += 15 * t.coins; G.litter += t.coins; pop(t.x + o.w / 2, top - 120, '+' + 15 * t.coins + ' coins!', '#ffd34d'); t.coins = 0; sfx('good'); }
+      if (G.x - 30 > t.x + o.w) { t.passed = 1; G.jumps++; G.score += 10; }
+      continue;
+    }
+    if (o.kind === 'splash') { if (over && G.ground) { t.hit = 1; G.st = 'hop'; G.stT = 1.1; sfx('splash'); say(pick(MATT_LINES.hop)); G.bumps++; } else if (G.x - 30 > t.x + o.w) t.passed = 1; continue; }
+    if (o.kind === 'slip') { if (over && G.ground) { t.hit = 1; G.st = 'skid'; G.stT = .8; sfx('skid'); say(pick(MATT_LINES.skid)); } else if (G.x - 30 > t.x + o.w) t.passed = 1; continue; }
+    if (o.kind === 'deco') continue;
+    const top = FEET - o.h;
+    if (over) { t.minClear = Math.min(t.minClear ?? 999, top - G.y); if (G.y > top + 12) hitThing(t, o); }
+    else if (G.x - 30 > t.x + o.w) {
+      t.passed = 1; G.jumps++;
+      if (t.minClear !== undefined && t.minClear < 45) { G.near++; G.score += 25; pop(G.x, G.y - 320, pick(MATT_LINES.near) + ' +25', '#7fd6c4'); tone(990, .1, 'square', .06); }
+      else G.score += 10;
+    }
   }
-  if (G.gullT >= 0) { G.gullT += dt; if (G.gullT > 4) G.gullT = -2; }
-  if (G.dogOn) G.dogX += ((G.x - 200 * G.dir) - G.dogX) * Math.min(1, dt * 2);
-  // Gran runs out with her bin at the last second
-  for (const b of G.bins) if (b.gran && !b.done && G.granT < 0 && b.x - G.x < 1000) { G.granT = 0; say("Wait! Don't forget mine!", 'Gran'); }
-  if (G.granT >= 0) G.granT += dt;
-  // lift a bin
-  const nb = nearBin();
-  if (pressed.x && nb && G.ground && !busy && G.st !== 'hop') {
-    if (nb.gran && G.granT < 1.6) { /* not out yet */ }
-    else { G.hold = nb; G.st = 'lift'; G.stT = LIFT_T[G.rank]; G.x = nb.x - 30 * G.dir; G.vx = 0; sfx('lift'); sfx('clang'); say(pick(G.rank < 2 ? MATT_LINES.lift0 : MATT_LINES.lift2)); }
+  if (G.dogOn) G.dogX += ((G.x - 170) - G.dogX) * Math.min(1, dt * 3);
+  // --- reaching a bin ---
+  for (const b of G.bins) {
+    if (b.done || b.x > G.x + 10) continue;
+    if (b.choice === 'L' || b.choice === 'R') tipBin(b, b.choice === 'L' ? 0 : 1);
+    else if (b.choice === 'B') leaveBin(b);
+    else { b.done = 'miss'; G.missed++; G.combo = 0; sfx('wah'); pop(b.x, 600, 'Missed!', '#ff8a7a'); say(pick(MATT_LINES.miss)); }
   }
-  // the lorry follows behind
-  const target = G.x - 760;
-  G.lx += clamp(target - G.lx, -700 * dt, 900 * dt);
-  cam = clamp(G.x - 760, 0, G.len - W);
-  // flying waste
+  // --- tea break halfway: a checkpoint ---
+  if (!G.teaDone && G.x >= G.tea) {
+    G.teaDone = true; G.teaOn = 1; G.st = 'idle';
+    G.cp = { score: G.score, correct: G.correct, mistakes: G.mistakes, missed: G.missed, pulled: G.pulled, litter: G.litter, golds: G.golds, combo: 0, bestCombo: G.bestCombo, jumps: G.jumps, bumps: G.bumps, near: G.near, time: G.time };
+    G.teaLines = [`☕ <b>Tea break!</b> Halfway there. Score so far: <b>${G.score}</b>.`, G.correct >= G.mistakes + G.missed ? "Not bad, Matt. Don't let it go to your head." : 'Right. Biscuit, then do better.', 'Swap players now if you like. Ready? Press <b>A</b>!'];
+    sfx('horn'); sueSay(0); return;
+  }
+  if (!G.final && G.x > G.len * .86) { G.final = true; banner('FINAL STRETCH!', '#ff8a1f'); sfx('cheer'); say('Nearly there! Leg it!'); }
+  // the lorry keeps up behind
+  G.lx += clamp((G.x - 760) - G.lx, -900 * dt, 1600 * dt);
+  cam = clamp(G.x - MATT_SX, 0, G.len - W);
   G.flying.forEach(f => f.p += dt / f.d); while (G.flying.length && G.flying[0].p >= 1) G.flying.shift();
-  G.pops.forEach(p => p.a += dt); while (G.pops.length && G.pops[0].a > 1.4) G.pops.shift();
-  // depot
-  if (G.x >= G.depot - 120) { G.ended = 1; G.endT = 0; sfx('cheer'); say("Made it to the depot!"); }
-  if (!G.hold && nb && nb.x - G.x < 400) G.lastHint = 1;
+  if (G.x >= G.depot) { G.ended = 1; G.endT = 0; sfx('cheer'); banner('DEPOT!', '#8ff0a4'); say('Made it to the depot!'); }
 }
-function holding(dt) {
-  const b = G.hold;
-  if (SAVE.diff === 2) { G.holdT -= dt; if (G.holdT <= 0) { putDown(b, 'Too slow, Matt!'); return; } }
-  if (pressed.left || pressed.right) tipBin(b, pressed.left ? 0 : 1);
-  else if (pressed.b) leaveBin(b);
-  else if (pressed.y) pullOut(b);
+function hitThing(t, o) {
+  t.hit = 1; G.bumps++; G.slow = 1; G.shake = .35;
+  G.st = o.kind === 'low' ? 'trip' : 'bump'; G.stT = .55;
+  say(pick(o.kind === 'duck' ? MATT_LINES.duck : MATT_LINES.bump));
+  sfx('boing'); noise(.15, .2, 400);
 }
-function putDown(b, msg) { b.done = 'left'; b.sticker = ''; G.hold = null; G.st = 'idle'; G.mistakes++; say(msg, 'Big Sue'); sfx('wah'); }
+function groundAt(x) {
+  let g = FEET;
+  for (const t of G.things) { const o = OB[t.k]; if (!o || o.kind !== 'plat' || t.hit) continue; if (x + 26 > t.x && x - 26 < t.x + o.w && G.y <= FEET - o.h + 20) g = Math.min(g, FEET - o.h); }
+  return g;
+}
+const comboMult = () => Math.min(4, 1 + Math.floor(G.combo / 3));
+function addCombo() {
+  G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
+  const m = comboMult();
+  if (G.combo >= 3 && G.combo % 3 === 0) { banner(G.combo >= 9 ? 'ON FIRE! x' + m : 'COMBO x' + m, G.combo >= 9 ? '#ff5a2a' : '#ffd34d'); tone(880, .1, 'square', .07); tone(1320, .2, 'square', .07, 0, .1); }
+}
 function tipBin(b, side) {
   const comp = G.L.comps[side], hx = G.lx + 60 + side * 210 + 95, hy = 1010 - 300;
-  const sx = G.x, sy = G.y - 330;
-  b.items.forEach((it, j) => G.flying.push({ e: it[0], x0: sx - 40 + j * 30, y0: sy, x1: hx + (j - 1) * 30, y1: hy, p: -j * .08, d: .55 }));
-  G.open = side; G.openT = 1.1; G.st = 'tip'; G.stT = .45; G.hold = null;
-  sfx('tip');
-  const B = BINS[b.type];
-  if (b.wrong >= 0) { b.done = 'bad'; G.mistakes++; sfx('wah'); pop(sx, sy - 80, 'Contaminated! ' + b.items[b.wrong][0], '#ff8a7a'); say(pick(MATT_LINES.bad)); }
-  else if (!G.L.comps.includes(b.type)) { b.done = 'bad'; G.mistakes++; sfx('wah'); pop(sx, sy - 80, 'Not collected today!', '#ff8a7a'); say("Matt, that's not today's bin!", 'Big Sue'); }
-  else if (comp !== b.type) { b.done = 'bad'; G.mistakes++; sfx('wah'); pop(sx, sy - 80, 'Mixed up! Wrong side', '#ff8a7a'); say(pick(MATT_LINES.bad)); }
-  else { b.done = 'ok'; G.correct++; G.score += 100; setTimeout(() => sfx('good'), 350); pop(sx, sy - 80, '+100 ' + B.n + '!', '#8ff0a4'); if (Math.random() < .5) say(pick(G.rank < 2 ? MATT_LINES.good0 : MATT_LINES.good2)); }
+  const sx = G.x, sy = G.y - 300;
+  b.items.forEach((it, j) => G.flying.push({ e: it[0], x0: sx - 20 + j * 24, y0: sy, x1: hx + (j - 1) * 30, y1: hy, p: -j * .06, d: .6 }));
+  G.open = side; G.openT = 1; if (G.ground) { G.st = 'tip'; G.stT = .35; }
+  sfx('clang'); sfx('tip');
+  if (b.wrong >= 0) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Contaminated! ' + b.items[b.wrong][0], '#ff8a7a'); say(pick(MATT_LINES.bad)); }
+  else if (!G.L.comps.includes(b.type)) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Not collected today!', '#ff8a7a'); say("Matt, that's not today's bin!", 'Big Sue'); }
+  else if (comp !== b.type) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Mixed up! Wrong side', '#ff8a7a'); say(pick(MATT_LINES.bad)); }
+  else {
+    b.done = 'ok'; G.correct++; addCombo();
+    const pts = (b.gold ? 500 : 100) * comboMult(); G.score += pts;
+    if (b.gold) { G.golds++; banner('GOLDEN BIN! +' + pts, '#ffd34d'); sfx('cheer'); }
+    else pop(sx, sy - 80, '+' + pts + (comboMult() > 1 ? '  x' + comboMult() : ''), '#8ff0a4', comboMult() > 1);
+    setTimeout(() => sfx('good'), 300); if (Math.random() < .35) say(pick(G.rank < 2 ? MATT_LINES.good0 : MATT_LINES.good2));
+  }
 }
 function leaveBin(b) {
-  G.hold = null; G.st = 'refuse'; G.stT = .9;
-  if (b.wrong >= 0) { b.done = 'ok'; b.sticker = 'Sorry!'; G.correct++; G.score += 100; sfx('good'); pop(G.x, G.y - 420, 'Good spot! +100', '#ffd34d'); say(b.items[b.wrong][2], 'Owner'); }
-  else if (!G.L.comps.includes(b.type)) { b.done = 'ok'; b.sticker = 'Not today'; G.correct++; G.score += 100; sfx('good'); pop(G.x, G.y - 420, 'Right! Not today +100', '#ffd34d'); }
-  else { b.done = 'bad'; b.sticker = ''; G.mistakes++; sfx('wah'); pop(G.x, G.y - 420, 'That bin was fine!', '#ff8a7a'); say('Hey! That was fine!', 'Owner'); }
+  if (G.ground) { G.st = 'refuse'; G.stT = .45; }
+  if (b.wrong >= 0) { b.done = 'ok'; b.sticker = 'Sorry!'; G.correct++; addCombo(); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Good spot! +' + 100 * comboMult(), '#ffd34d'); say(b.items[b.wrong][2], 'Owner'); }
+  else if (!G.L.comps.includes(b.type)) { b.done = 'ok'; b.sticker = 'Not today'; G.correct++; addCombo(); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Right! Not today +' + 100 * comboMult(), '#ffd34d'); }
+  else { b.done = 'bad'; b.sticker = ''; G.mistakes++; G.combo = 0; sfx('wah'); pop(G.x, G.y - 400, 'That bin was fine!', '#ff8a7a'); say('Hey! That was fine!', 'Owner'); }
 }
 function pullOut(b) {
-  if (b.wrong < 0) { pop(G.x, G.y - 420, 'Nothing wrong in here!', '#ffffff'); return; }
+  if (b.wrong < 0) { pop(b.x, 560, 'Nothing wrong in there!', '#ffffff'); return; }
   const it = b.items[b.wrong];
-  G.flying.push({ e: it[0], x0: G.x, y0: G.y - 330, x1: G.x + 260 * G.dir, y1: FEET - 20, p: 0, d: .6 });
-  b.items.splice(b.wrong, 1); b.wrong = -1; G.score += 50; G.pulled++; sfx('pop'); pop(G.x, G.y - 420, 'Pulled out! +50', '#7fd6c4');
+  G.flying.push({ e: it[0], x0: b.x, y0: 700, x1: b.x + 300, y1: FEET - 20, p: 0, d: .6 });
+  b.items.splice(b.wrong, 1); b.wrong = -1; G.score += 50; G.pulled++; sfx('pop'); pop(b.x, 560, 'Pulled out! +50', '#7fd6c4');
   say(it[2], 'Owner');
 }
 function finish() {
-  const total = G.bins.length, acc = G.correct / total;
-  const stars = acc >= .9 ? 3 : acc >= .7 ? 2 : 1;
-  const timeBonus = SAVE.diff === 0 ? 0 : Math.max(0, Math.round((G.L.par - G.time) * 5));
-  G.score += timeBonus;
+  const total = G.bins.filter(b => b.done !== 'skip').length || 1, acc = G.correct / Math.max(1, G.bins.length);
+  const stars = acc >= .85 ? 3 : acc >= .6 ? 2 : 1;
   const p = P(), before = rankOf(p);
   p.stars[G.i] = Math.max(p.stars[G.i] || 0, stars);
   p.best[G.i] = Math.max(p.best[G.i] || 0, G.score);
@@ -986,8 +1261,9 @@ function finish() {
   $('dStars').innerHTML = [1, 2, 3].map(n => starSVG(n <= stars)).join('');
   const s = Math.round(G.time);
   $('dRows').innerHTML = [
-    ['Bins sorted right', G.correct + ' / ' + total], ['Wrong things pulled out', G.pulled], ['Litter picked up', G.litter],
-    ['Time', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + (timeBonus ? `  (+${timeBonus})` : '')], ['Score', G.score]
+    ['Bins sorted right', G.correct + ' / ' + G.bins.length], ['Best combo', G.bestCombo + (G.golds ? `  ·  Golden bins ${G.golds}` : '')],
+    ['Jumps cleared', G.jumps + (G.near ? `  ·  Close ones ${G.near}` : '')], ['Bumps', G.bumps],
+    ['Time', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')], ['Score', G.score]
   ].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
   $('dRank').textContent = after > before ? `🎉 Matt is now a ${RANKS[after].n}! ${RANKS[after].ic}` : stars === 3 ? 'Big Sue: "Matt! That was brilliant! *sniff*"' : stars === 2 ? 'Big Sue: "Not bad, Matt. Not bad."' : 'Big Sue: "Well… you finished, Matt."';
   $('dFact').textContent = '♻️ ' + FACTS[G.i % FACTS.length];
@@ -996,51 +1272,95 @@ function finish() {
 }
 
 /* ======================= DRAW ======================= */
+function drawThing(t, x) {
+  const o = OB[t.k], k = t.k, y = FEET, h = t.hitA || 0;
+  if (k === 'cone') { if (t.hit) { ctx.save(); ctx.translate(x + 30 + h * 300, y - h * 200 + h * h * 600); ctx.rotate(h * 8); cone(0, 46); ctx.restore(); } else cone(x + 30, y); }
+  else if (k === 'puddle') puddle(x + 85, y);
+  else if (k === 'banana') banana(x + 35, y);
+  else if (k === 'ice') { ell(x + 95, y + 2, 100, 14, '#d6f0ff'); ell(x + 70, y - 2, 46, 5, '#ffffff'); }
+  else if (k === 'ball') ball(x + (t.hit ? h * 700 : 0), y - (t.hit ? Math.abs(Math.sin(h * 6)) * 160 * Math.max(0, 1 - h) : 0), T * (t.hit ? 12 : 0));
+  else if (k === 'barrier') barrier(x, y);
+  else if (k === 'skip') { skip(x, y, o.w); coinRow(t, x, y - o.h); }
+  else if (k === 'bench') { bench(x, y); coinRow(t, x, y - o.h); }
+  else if (k === 'wall') { wall(x, y, o.w); coinRow(t, x, y - o.h); }
+  else if (k === 'pigeons') pigeons(x, y, t.fly);
+  else if (k === 'gnome') { if (t.hit) { ctx.save(); ctx.translate(x + 30, y); ctx.rotate(Math.min(1.5, h * 6)); gnome(-30, 0); ctx.restore(); } else gnome(x, y); }
+  else if (k === 'hose') hose(x, y);
+  else if (k === 'cat') cat(x, y, t.hit || (t.x - G.x < 300 && t.x - G.x > -200));
+  else if (k === 'boxes') boxes(x, y, t.hit ? Math.min(1, h * 3) : 0);
+  else if (k === 'skate') skate(x + (t.hit ? h * 900 : 0), y, t.hit ? h * 10 : 0);
+  else if (k === 'leaves') leaves(x, y, t.hit ? Math.min(1.2, h * 2) : 0);
+  else if (k === 'branch') branch(x, 640);
+  else if (k === 'ballDog') { ball(x - 40, y, -T * 8); dog(x + 70, y, ''); }
+  else if (k === 'fallenBin') fallenBin(x, y);
+  else if (k === 'gullSwoop') gull(x + 45, 690 + Math.sin(T * 5) * 10, t.hit ? '🍟' : '');
+  else if (k === 'sandcastle') sandcastle(x, y);
+  else if (k === 'deckchair') deckchair(x, y);
+  else if (k === 'trolley') trolley(x, y);
+  else if (k === 'parcel') parcel(x, y);
+  else if (k === 'snowman') snowman(x, y);
+  else if (k === 'sledge') sledge(x, y);
+  else if (k === 'fox') fox(x, y);
+  else if (k === 'scooter') scooterKid(x, y);
+}
+function coinRow(t, x, top) { if (!t.coins) return; for (let i = 0; i < t.coins; i++) { const cx = x + 30 + i * 40, cy = top - 60 + Math.sin(T * 5 + i) * 6; ell(cx, cy, 15, 15, '#f2b02a'); ell(cx, cy, 10, 10, '#ffd34d'); txt('£', cx, cy + 6, 16, '#b07a10'); } }
 function drawGame() {
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - .5) * 18 * G.shake, (Math.random() - .5) * 18 * G.shake);
   sky(); farLayer(); skyline(); backStreet(); street();
   const sx = x => x - cam;
-  if (G.gullT >= 0) gull(W + 100 - G.gullT * 600, 280 + Math.sin(G.gullT * 4) * 40, '🍟');
   flag(sx(G.depot), FEET - 40);
+  if (G.tea > cam - 400 && G.tea < cam + W + 400) { const tx = sx(G.tea); rr(tx - 6, FEET - 120, 12, 120, 4, '#9aa3ab'); rr(tx - 70, FEET - 190, 140, 70, 10, '#f4f1ea'); txt('☕ TEA', tx, FEET - 142, 34, '#173047'); }
   for (const t of G.things) {
-    const x = sx(t.x); if (x < -300 || x > W + 300) continue;
-    if (t.k === 'cone') cone(x, FEET); else if (t.k === 'puddle') puddle(x, FEET);
-    else if (t.k === 'banana') banana(x, FEET); else if (t.k === 'ice') { ell(x, FEET + 2, 80, 14, '#d6f0ff'); ell(x - 20, FEET - 2, 40, 5, '#ffffff'); }
-    else if (t.k === 'skip') skip(x, FEET, t.w); else if (t.k === 'crate') crate(x, FEET, t.w, t.h);
-    else if (t.k === 'lit' && !t.got) litter(x, t.y, t.n);
-    else if (t.k === 'dog' && !G.dogOn) dog(x, 838, '');
+    const x = sx(t.x); if (x < -500 || x > W + 400) continue;
+    if (t.k === 'lit') { if (!t.got) litter(x, t.y, t.n); continue; }
+    if (t.k === 'dogJoin') { if (!G.dogOn) dog(x, 838, ''); continue; }
+    drawThing(t, x);
   }
-  const nb = nearBin();
+  const ab = activeBin();
   for (const b of G.bins) {
-    if (b === G.hold) continue;
-    let x = sx(b.x), y = 842;
+    const x = sx(b.x), y = 842;
     if (x < -200 || x > W + 200) continue;
-    if (b.gran && !b.done) {
-      if (G.granT < 0) continue;
-      const p = clamp(G.granT / 1.6, 0, 1); x = sx(b.x) + (1 - p) * 320; y = 842 - (1 - p) * 40;
-      gran(x + 90, 842, p < 1);
-    }
-    drawBin(b.type, x, y, { sticker: b.sticker, lid: b.done && b.done !== 'left' && !b.sticker ? -.5 : 0 });
+    if (b.gold && !b.done) goldGlow(x, y);
+    drawBin(b.type, x, y, { sticker: b.sticker, lid: (b.done === 'ok' && !b.sticker) || b.done === 'bad' ? -.5 : 0 });
+    if (b.gold && !b.done) txt('★', x, y - 150, 50, '#ffd34d', '#8a5a00');
     if (b.done === 'ok' && !b.sticker) txt('✔', x, y - 140, 44, '#2fa84f', '#fff');
-    if (b === nb && !G.hold && !b.done && G.ground) { const bob = Math.sin(T * 6) * 6; ell(x, y - 190 + bob, 32, 32, '#2b6fd6'); txt('X', x, y - 178 + bob, 36, '#fff'); }
+    if (b.done === 'miss') txt('?', x, y - 140, 44, '#ff8a7a', '#fff');
+    if (b === ab && b.choice) {
+      const bob = Math.sin(T * 8) * 5, lab = b.choice === 'B' ? 'B' : b.choice === 'L' ? '◀' : '▶', col = b.choice === 'B' ? '#e2463a' : '#173047';
+      ell(x, y - 196 + bob, 34, 34, col); txt(lab, x, y - 182 + bob, 36, '#fff');
+    }
   }
   if (G.dogOn) dog(sx(G.dogX), 838, ['🦴', '🥾', '🧦', '📰'][Math.floor(T / 4) % 4]);
   lorry(sx(G.lx), 1010, G.L.comps, G.open);
   if (G.sue) drawSue(1350, FEET, true);
-  const st = G.st;
-  drawMatt(sx(G.x), G.y, st, G.dir, G.rank);
-  if (G.hold) {
-    const lift = G.st === 'lift' ? 1 - G.stT / LIFT_T[G.rank] : 1, wob = G.rank === 0 && G.st === 'lift' ? Math.sin(T * 30) * .12 : 0;
-    ctx.save(); ctx.translate(sx(G.x), G.y - 110 - lift * 230); ctx.rotate(wob); drawBin(G.hold.type, 0, 0, { lid: -1.1 }); ctx.restore();
-  }
+  for (const d of G.dust) { ctx.globalAlpha = Math.max(0, .5 - d.a); ell(sx(d.x), d.y - d.a * 30, 14 + d.a * 30, 8 + d.a * 14, TH.snow ? '#ffffff' : '#c9cdd2'); ctx.globalAlpha = 1; }
+  // Matt (ducking squashes him down)
+  if (G.st === 'duck') { ctx.save(); ctx.translate(sx(G.x), G.y); ctx.scale(1.15, .5); drawMatt(0, 0, 'run', 1, G.rank); ctx.restore(); }
+  else drawMatt(sx(G.x), G.y, G.st, 1, G.rank);
   for (const f of G.flying) {
     if (f.p < 0) continue;
-    const p = f.p, x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p - Math.sin(p * Math.PI) * 240;
+    const p = f.p, x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p - Math.sin(p * Math.PI) * 260;
     ctx.font = '64px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.e, sx(x), y);
   }
+  // speed lines when going fast
+  const sp = G.count > 0 || G.sue || G.ended ? 0 : runSpeed();
+  if (sp > 640) { ctx.globalAlpha = Math.min(.35, (sp - 640) / 300); for (let i = 0; i < 12; i++) { const ly = 180 + rnd(i) * 640, lx = ((rnd(i + 3) * W - T * sp * 1.6) % W + W) % W; ctx.fillStyle = '#ffffff'; ctx.fillRect(lx, ly, 160, 4); } ctx.globalAlpha = 1; }
   weather();
   foreground();
-  for (const p of G.pops) { ctx.globalAlpha = Math.max(0, 1 - p.a / 1.4); txt(p.t, sx(p.x), p.y - p.a * 90, 50, p.c, '#173047'); ctx.globalAlpha = 1; }
+  for (const p of G.pops) { ctx.globalAlpha = Math.max(0, 1 - p.a / 1.4); txt(p.t, sx(p.x), p.y - p.a * 90, p.big ? 64 : 50, p.c, '#173047'); ctx.globalAlpha = 1; }
+  progressBar();
+  if (G.count > 0) { const n = Math.ceil(G.count), f = G.count % 1; if (n <= 3) { ctx.globalAlpha = Math.min(1, f * 2); txt(String(n), W / 2, 600, 200 + (1 - f) * 80, '#ffd34d', '#173047'); ctx.globalAlpha = 1; } }
+  else if (!G.sue && G.goT < .8) { ctx.globalAlpha = 1 - G.goT / .8; txt('GO!', W / 2, 600, 240 + G.goT * 200, '#8ff0a4', '#173047'); ctx.globalAlpha = 1; }
+  if (G.banner) { const a = G.banner.a, s = a < .25 ? a / .25 : 1; ctx.globalAlpha = a > 1.6 ? Math.max(0, (2 - a) / .4) : 1; ctx.save(); ctx.translate(W / 2, 580); ctx.scale(s, s); ctx.rotate(-.04); txt(G.banner.t, 0, 0, 110, G.banner.c, '#173047'); ctx.restore(); ctx.globalAlpha = 1; }
   if (G.ended) for (let i = 0; i < 40; i++) { const x = (rnd(i) * W + T * 40) % W, y = (rnd(i + 5) * H + T * (200 + rnd(i) * 200)) % H; ctx.fillStyle = ['#ffd34d', '#ff7a1a', '#2b6fd6', '#2fa84f', '#e2463a'][i % 5]; ctx.fillRect(x, y, 16, 8); }
+  ctx.restore();
+}
+function progressBar() {
+  const x0 = 660, x1 = 1260, y = 134, p = clamp(G.x / G.depot, 0, 1);
+  rr(x0 - 10, y - 16, x1 - x0 + 20, 32, 16, '#10263acc'); rr(x0, y - 7, Math.max(1, (x1 - x0) * p), 14, 7, G.final ? '#ff8a1f' : '#8ff0a4');
+  const tx = x0 + (x1 - x0) * (G.tea / G.depot); ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('☕', tx, y + 9); ctx.fillText('🏁', x1 + 4, y + 9);
+  ctx.save(); ctx.translate(x0 + (x1 - x0) * p, y + 10); ctx.scale(-1, 1); ctx.fillText('🚛', 0, 0); ctx.restore();
 }
 function drawMenuBg() {
   if (!TH) TH = THEMES.sunny;
@@ -1052,28 +1372,31 @@ function drawMenuBg() {
   drawMatt(860, FEET, curScr === 'sTitle' ? 'wave' : 'idle', 1, rankOf(P()));
   foreground(false);
 }
-function wheelieRow() { [['gen', 1300], ['rec', 1460], ['card', 1620]].forEach(([t, x]) => drawBin(t, x - (cam % 1) , 842)); }
+function wheelieRow() { [['gen', 1300], ['rec', 1460], ['card', 1620]].forEach(([t, x]) => drawBin(t, x, 842)); }
 
 /* ======================= HUD ======================= */
 let hudT = 0;
 function hud(dt) {
   if (!G || !G.L) return;
-  hudT -= dt; if (hudT > 0 && G.st !== 'hold') return; hudT = .15;
+  G.goT = G.count > 0 || G.sue ? 0 : (G.goT || 0) + dt;
+  hudT -= dt; if (hudT > 0) return; hudT = .1;
   $('hS').textContent = G.score;
-  const s = Math.floor(G.time); $('hT').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  const bub = $('bub');
-  if (G.st === 'hold' && G.hold) {
-    const b = G.hold, easy = SAVE.diff === 0;
-    const sig = b.id + ':' + b.items.length + ':' + easy;
+  $('hTime').innerHTML = G.combo >= 3 ? `🔥 x${comboMult()} <small style="font-size:24px">${G.combo} in a row</small>` : `♻️ ${G.correct} / ${G.bins.length}`;
+  const bub = $('bub'), b = G.count > 0 || G.sue || G.teaOn || G.ended ? null : activeBin();
+  if (b) {
+    const easy = SAVE.diff === 0;
+    const sig = b.id + ':' + b.items.length + ':' + easy + ':' + b.choice;
     if (bub.dataset.sig !== sig) {
       bub.dataset.sig = sig;
-      bub.innerHTML = `<div class="note">${BINS[b.type].n} bin. Where does it go?</div><div class="items">${b.items.map((it, j) => `<div class="it${easy && j === b.wrong ? ' bad' : ''}">${it[0]}<small>${it[1]}</small></div>`).join('')}</div>
-        <div class="opts"><span><span class="pad pX" style="background:#173047">◀</span>${BINS[G.L.comps[0]].n}</span><span><span class="pad pB">B</span>Leave it</span><span><span class="pad pY">Y</span>Pull out</span><span>${BINS[G.L.comps[1]].n}<span class="pad pX" style="background:#173047">▶</span></span></div>
-        ${SAVE.diff === 2 ? '<div class="tbar"><b id="tb"></b></div>' : ''}`;
+      const ch = c => b.choice === c ? ' class="ch"' : '';
+      bub.innerHTML = `<div class="note">${b.gold ? '★ GOLDEN ' : ''}${BINS[b.type].n} bin coming up! Pick quick:</div><div class="items">${b.items.map((it, j) => `<div class="it${easy && j === b.wrong ? ' bad' : ''}">${it[0]}<small>${it[1]}</small></div>`).join('')}</div>
+        <div class="opts"><span${ch('L')}><span class="pad pX" style="background:#173047">◀</span>${BINS[G.L.comps[0]].n}</span><span${ch('B')}><span class="pad pB">B</span>Leave it</span><span><span class="pad pY">Y</span>Pull out</span><span${ch('R')}>${BINS[G.L.comps[1]].n}<span class="pad pX" style="background:#173047">▶</span></span></div>
+        <div class="tbar"><b id="tb"></b></div>`;
     }
-    const x = clamp(G.x - cam - 320, 20, W - 680); bub.style.left = x + 'px'; bub.style.top = Math.max(150, G.y - 700) + 'px';
-    bub.classList.add('on');
-    if (SAVE.diff === 2 && $('tb')) $('tb').style.width = clamp(G.holdT / 4 * 100, 0, 100) + '%';
+    const x = clamp(b.x - cam - 400, 20, W - 820); bub.style.left = x + 'px'; bub.style.top = '170px';
+    bub.classList.add('on'); bub.classList.toggle('gold', !!b.gold);
+    const left = (b.x - G.x) / (LOOK[SAVE.diff] * runSpeed());
+    if ($('tb')) $('tb').style.width = clamp(left * 100, 0, 100) + '%';
   } else { bub.classList.remove('on'); bub.dataset.sig = ''; }
 }
 /* ======================= SCREENS ======================= */
@@ -1110,7 +1433,7 @@ function menuInput() {
   if (pressed.b) { if (curScr === 'crop') show('sSettings'); else if (curScr === 'sPause') act('resume'); else if (curScr === 'sDone') act('levels'); else if (curScr !== 'sTitle') act('title'); }
   if (pressed.x && curScr === 'sDone') act('restart');
 }
-function pause() { $('sPause').classList.add('on'); curScr = 'sPause'; focusI = 0; markFocus(); $('bub').classList.remove('on'); updateTouch(); }
+function pause() { $('teaBtn').style.display = G && G.cp ? '' : 'none'; $('sPause').classList.add('on'); curScr = 'sPause'; focusI = 0; markFocus(); $('bub').classList.remove('on'); updateTouch(); }
 function act(a, el) {
   audio(); sfx('pop');
   if (a === 'title') show('sTitle');
@@ -1120,6 +1443,7 @@ function act(a, el) {
   else if (a === 'pause') pause();
   else if (a === 'resume') { $('sPause').classList.remove('on'); curScr = 'sPlay'; updateTouch(); }
   else if (a === 'restart') startLevel(G && G.L ? G.i : 0);
+  else if (a === 'restartTea') startLevel(G.i, true);
   else if (a === 'next') startLevel(+$('sDone').dataset.next || 0);
   else if (a === 'faceUp') $('faceFile').click();
   else if (a === 'faceOff') { SAVE.face = ''; save(); loadFace(); drawFacePrev(); toast('Cartoon Matt is back'); }
@@ -1233,7 +1557,7 @@ function frame(now) {
 loadFace();
 show('sTitle');
 requestAnimationFrame(frame);
-if (TEST) window.__bdh = { get G() { return G; }, SAVE, startLevel, LEVELS, act, show, get scr() { return curScr; }, IN, pressed: () => pressed, tipBin, leaveBin, pullOut, finish, nearBin };
+if (TEST) window.__bdh = { OB, speed: () => runSpeed(), get G() { return G; }, SAVE, startLevel, LEVELS, act, show, get scr() { return curScr; }, IN, pressed: () => pressed, tipBin, leaveBin, pullOut, finish, nearBin };
 
 </script>
 </body>
