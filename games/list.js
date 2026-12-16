@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 16;
+self.ARCADE_VERSION = 17;
 
 self.ARCADE_GAMES = [
   {
@@ -67,5 +67,14 @@ self.ARCADE_GAMES = [
     by: "Family",
     added: "2026-12-12",
     orient: "any"
+  },
+  {
+    file: "bin-day-hero.html",
+    name: "Bin Day Hero",
+    emoji: "🚛",
+    colour: "#2F9A5C",
+    by: "Family",
+    added: "2026-12-16",
+    orient: "landscape"
   }
 ];
