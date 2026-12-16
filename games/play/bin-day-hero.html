@@ -981,7 +981,7 @@ const MATT_LINES = {
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 let G = null;
-const FEET = 885, MATT_SX = 640;
+const FEET = 885, MATT_SX = 740, LORRY_GAP = 680, LORRY_S = .85; // whole lorry on screen, even on phones
 const RUN_BASE = 560, RUN_RANK = 30, DIFF_SPEED = [.82, 1, 1.15], LOOK = [3, 2.3, 1.7], TRIP = [.07, .025, 0, 0];
 
 function buildLevel(i) {
@@ -1044,7 +1044,7 @@ function startLevel(i, fromTea) {
   const old = G;
   G = newRun(i);
   if (fromTea && old && old.cp && old.i === i) {
-    Object.assign(G, old.cp); G.x = G.tea + 40; G.lx = G.x - 760; G.teaDone = true; G.cp = old.cp;
+    Object.assign(G, old.cp); G.x = G.tea + 40; G.lx = G.x - LORRY_GAP; G.teaDone = true; G.cp = old.cp;
     for (const b of G.bins) if (b.x < G.x) b.done = 'skip';
     for (const t of G.things) if (t.x < G.x) t.passed = 1;
   }
@@ -1197,7 +1197,7 @@ function update(dt) {
   }
   if (!G.final && G.x > G.len * .86) { G.final = true; banner('FINAL STRETCH!', '#ff8a1f'); sfx('cheer'); say('Nearly there! Leg it!'); }
   // the lorry keeps up behind
-  G.lx += clamp((G.x - 760) - G.lx, -900 * dt, 1600 * dt);
+  G.lx += clamp((G.x - LORRY_GAP) - G.lx, -900 * dt, 1600 * dt);
   cam = clamp(G.x - MATT_SX, 0, G.len - W);
   G.flying.forEach(f => f.p += dt / f.d); while (G.flying.length && G.flying[0].p >= 1) G.flying.shift();
   if (G.x >= G.depot) { G.ended = 1; G.endT = 0; sfx('cheer'); banner('DEPOT!', '#8ff0a4'); say('Made it to the depot!'); }
@@ -1220,7 +1220,7 @@ function addCombo() {
   if (G.combo >= 3 && G.combo % 3 === 0) { banner(G.combo >= 9 ? 'ON FIRE! x' + m : 'COMBO x' + m, G.combo >= 9 ? '#ff5a2a' : '#ffd34d'); tone(880, .1, 'square', .07); tone(1320, .2, 'square', .07, 0, .1); }
 }
 function tipBin(b, side) {
-  const comp = G.L.comps[side], hx = G.lx + 60 + side * 210 + 95, hy = 1010 - 300;
+  const comp = G.L.comps[side], hx = G.lx + (155 + side * 210) * LORRY_S, hy = 1010 - 300 * LORRY_S;
   const sx = G.x, sy = G.y - 300;
   b.items.forEach((it, j) => G.flying.push({ e: it[0], x0: sx - 20 + j * 24, y0: sy, x1: hx + (j - 1) * 30, y1: hy, p: -j * .06, d: .6 }));
   G.open = side; G.openT = 1; if (G.ground) { G.st = 'tip'; G.stT = .35; }
@@ -1332,7 +1332,7 @@ function drawGame() {
     }
   }
   if (G.dogOn) dog(sx(G.dogX), 838, ['🦴', '🥾', '🧦', '📰'][Math.floor(T / 4) % 4]);
-  lorry(sx(G.lx), 1010, G.L.comps, G.open);
+  ctx.save(); ctx.translate(sx(G.lx), 1010); ctx.scale(LORRY_S, LORRY_S); lorry(0, 0, G.L.comps, G.open); ctx.restore();
   if (G.sue) drawSue(1350, FEET, true);
   for (const d of G.dust) { ctx.globalAlpha = Math.max(0, .5 - d.a); ell(sx(d.x), d.y - d.a * 30, 14 + d.a * 30, 8 + d.a * 14, TH.snow ? '#ffffff' : '#c9cdd2'); ctx.globalAlpha = 1; }
   // Matt (ducking squashes him down)
