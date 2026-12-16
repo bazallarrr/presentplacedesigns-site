@@ -491,6 +491,7 @@ function backStreet() {
       rr(x + 20, base - 236, w - 40, 38, 6, '#1f5a3a'); txt('CORNER SHOP', x + w / 2, base - 208, 26, '#fff');
     } else {
       win(x + 36, base - 150, 110, 104, lit && rnd(b + 6) < .7);
+      if (G && G.tanyaB === b) tanyaWindow(x + 36, base - 150, 110, 104);
       const dc = DOOR[Math.floor(rnd(b + 5) * DOOR.length)];
       rr(x + w - 112, base - 170, 70, 162, 6, '#f4f1ea'); rr(x + w - 104, base - 162, 54, 154, 4, dc);
       ell(x + w - 60, base - 84, 5, 5, '#e8c547');
@@ -549,8 +550,8 @@ const BINS = {
   gla: { n: 'Glass', c: '#1f2024', l: '#3b3d44', ic: '#3c9e86' },
   food: { n: 'Food', c: '#7a4a2a', l: '#9c6a44', ic: '#7a4a2a' }
 };
-function wheelie(x, y, c, l, lid, s = 1) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+function wheelie(x, y, c, l, lid, s = 1, fl = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * fl, s);
   ell(4, 2, 46, 8, '#00000030');
   poly([-40, -112, 40, -112, 34, 0, -34, 0], c);
   poly([-40, -112, -26, -112, -22, 0, -34, 0], l);
@@ -579,7 +580,7 @@ function drawBin(type, x, y, o = {}) {
     ell(4, 2, 40, 7, '#00000030');
     rr(-34, -66, 68, 66, 10, B.c); rr(-36, -74, 72, 14, 6, B.l); rr(-14, -84, 28, 12, 6, '#5a3520');
     ctx.restore();
-  } else wheelie(x, y, B.c, B.l, o.lid || 0, s);
+  } else wheelie(x, y, B.c, B.l, o.lid || 0, s, o.flip ? -1 : 1);
   if (o.sticker) {
     ctx.save(); ctx.translate(x, y - 60 * s); ctx.rotate(-.12);
     rr(-66, -24, 132, 48, 10, '#ffd34d'); txt(o.sticker, 0, 11, 30, '#173047'); ctx.restore();
@@ -637,8 +638,58 @@ function head(rank, mood, face) {
   }
   ctx.restore();
 }
+// with a face photo (taken face-on) Matt faces you too, so the head and body match
+function drawMattFront(x, feetY, st, dir, rank, extra = {}) {
+  const ph = T * 11, big = rank === 0;
+  let jy = extra.jy || 0, bob = 0, lean = 0, mood = '';
+  // legs: lift 0..1 (knee up towards you); arms: [outward angle, bend]
+  let lift = [0, 0], spread = [.06, .06], AR = [.25, .2], AL = [.25, .2];
+  if (st === 'run') { const s = Math.sin(ph); lift = [Math.max(0, s), Math.max(0, -s)]; bob = -Math.abs(s) * 9; lean = .07 * dir; AR = [.35, s > 0 ? 2.5 : .4]; AL = [.35, s > 0 ? .4 : 2.5]; }
+  else if (st === 'jump') { lift = [.7, .5]; spread = [.2, .2]; AR = [2.6, .2]; AL = [2.6, .2]; }
+  else if (st === 'lift' || st === 'hold' || st === 'tip') { AR = [2.75, .3]; AL = [2.75, .3]; bob = st === 'tip' ? 0 : 6; spread = [.12, .12]; mood = st === 'lift' && rank < 2 ? 'strain' : ''; }
+  else if (st === 'refuse') { AR = [1.55, .05]; AL = [.3, .6]; }
+  else if (st === 'bump') { AR = [2.3, .6]; AL = [2.1, .5]; lean = -.25 * dir; mood = 'dizzy'; spread = [.15, .1]; }
+  else if (st === 'trip') { AR = [1.7, .3]; AL = [1.9, .2]; lean = .45 * dir; mood = 'oops'; lift = [.6, 0]; }
+  else if (st === 'hop') { const s = Math.abs(Math.sin(T * 12)); jy = -s * 40; lift = [.9, 0]; AR = [1.9, .4]; AL = [1.9, .4]; mood = 'oops'; }
+  else if (st === 'skid') { AR = [2.0, .2]; AL = [2.0, .2]; spread = [.3, .3]; lean = -.2 * dir; mood = 'oops'; }
+  else if (st === 'wave') { bob = Math.sin(T * 2.5) * 2; AR = [2.5 + Math.sin(T * 8) * .3, .5]; }
+  else if (st === 'dance') { const s = Math.sin(T * 8); bob = -Math.abs(s) * 18; jy = -Math.max(0, s) * 30; AR = [2.6 + s * .3, .3]; AL = [2.6 - s * .3, .3]; lift = [Math.max(0, s) * .5, Math.max(0, -s) * .5]; }
+  else bob = Math.sin(T * 2.5) * 2;
+  if (extra.phone) AR = [2.2, 2.3]; // hand up to his ear
+  ell(x, feetY + 4, 62 - Math.min(30, -jy * .15), 12, '#00000035');
+  ctx.save(); ctx.translate(x, feetY + jy + bob); ctx.rotate(lean);
+  const JK = '#ff7a1a', JS = '#de5f0a', ST = '#e6edf1', TR = '#1d2640';
+  const gloveC = rank === 3 ? '#ffd34d' : '#f2c230';
+  const hip = -112, sh = -190, bw = big ? 100 : 86, bl = big ? 128 : 108;
+  // legs, then boots facing you
+  [[-1, 0], [1, 1]].forEach(([sd, i]) => {
+    const k = lift[i], l = 1 - .42 * k, a = sd * spread[i];
+    const kx = sd * 18 + Math.sin(a) * 52 * l, ky = hip + Math.cos(a) * 52 * l, ex = kx, ey = ky + 54 * l;
+    ctx.strokeStyle = TR; ctx.lineWidth = 28; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sd * 18, hip); ctx.lineTo(kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+    if (st === 'hop' && i === 1) ell(ex, ey + 4, 16, 10, '#f0f0f0'); else ell(ex + sd * 4, ey + 6, 20, 13, '#1b1d22');
+  });
+  // jacket
+  rr(-bw / 2, -206, bw, bl, 26, JK);
+  rr(-3, -200, 6, bl - 14, 3, JS);
+  rr(-bw / 2, -160, bw, 12, 3, ST); rr(-bw / 2, -130, bw, 12, 3, ST);
+  if (rank >= 2) { rr(-34, -192, 68, 26, 8, '#ffffffcc'); txt('MATT', 0, -172, 18, '#e0620c'); }
+  rr(-bw / 2 + 4, -108 + (big ? 20 : 0), bw - 8, 16, 6, TR);
+  head(rank, mood || extra.mood || '', faceImg);
+  // arms on top, in front of the jacket
+  [[-1, AL], [1, AR]].forEach(([sd, A]) => {
+    const a = sd * A[0], b = a - sd * A[1], sx0 = sd * (bw / 2 - 6);
+    const l1 = 44, l2 = big ? 48 : 42, kx = sx0 + Math.sin(a) * l1, ky = sh + Math.cos(a) * l1, ex = kx + Math.sin(b) * l2, ey = ky + Math.cos(b) * l2;
+    ctx.strokeStyle = sd > 0 ? JK : JS; ctx.lineWidth = big ? 26 : 22; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx0, sh); ctx.lineTo(kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+    ell(ex, ey, 13, 13, gloveC); if (rank === 3) ell(ex - 3, ey - 4, 4, 4, '#fff8');
+    if (extra.phone && sd > 0) { ctx.save(); ctx.translate(ex - 6, ey - 10); ctx.rotate(.2); rr(-10, -24, 22, 44, 5, '#20232b'); rr(-7, -19, 16, 32, 3, extra.phone === 'ring' ? (Math.floor(T * 8) % 2 ? '#8ff0a4' : '#ffffff') : '#7fc8f0'); ctx.restore(); }
+  });
+  ctx.restore();
+  if (extra.phone === 'ring') for (let i = 0; i < 3; i++) { ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + 70, feetY - 330, 22 + i * 14 + (T * 40 % 14), -.8, .8); ctx.stroke(); }
+  if (st === 'bump') for (let i = 0; i < 3; i++) { const a = T * 6 + i * TAU / 3; txt('★', x + Math.cos(a) * 60, feetY - 380 + Math.sin(a) * 14, 32, '#ffd34d', '#173047'); }
+}
 // pose: { st, dir, jy, t, rank, mood }
 function drawMatt(x, feetY, st, dir, rank, extra = {}) {
+  if (faceImg) return drawMattFront(x, feetY, st, dir, rank, extra);
   const ph = T * 11;
   let jy = extra.jy || 0, bob = 0, lean = 0, mood = '';
   let L1 = [.1, .2], L2 = [-.1, .2], A1 = [-.25, -.4], A2 = [.25, -.4];
@@ -706,6 +757,19 @@ function tanyaPic(c, x, y, r) {
   c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.fillStyle = '#ffd6e4'; c.fillRect(x - r, y - r, r * 2, r * 2);
   if (tanyaImg) c.drawImage(tanyaImg, x - r, y - r, r * 2, r * 2); else tanyaFace(c, x, y + r * .15, r * .95);
   c.restore(); c.strokeStyle = '#ff5c8a'; c.lineWidth = Math.max(3, r / 12); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+}
+// Tanya waves from her front window as Matt goes past
+function tanyaWindow(x, y, w, h) {
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 6, y + 6, w - 12, h - 12); ctx.clip();
+  ctx.fillStyle = '#ffe9f0'; ctx.fillRect(x, y, w, h);
+  rr(x + w / 2 - 34, y + 64, 68, 60, 20, '#d6336c'); // jumper
+  ctx.restore();
+  poly([x + 4, y + 4, x + 30, y + 4, x + 14, y + h - 4, x + 4, y + h - 4], '#ff8fb3'); poly([x + w - 4, y + 4, x + w - 30, y + 4, x + w - 14, y + h - 4, x + w - 4, y + h - 4], '#ff8fb3');
+  tanyaPic(ctx, x + w / 2, y + 44, 30);
+  const a = -.6 + Math.sin(T * 9) * .45; // waving arm out of the window
+  ctx.strokeStyle = '#d6336c'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + w / 2 + 28, y + 84); const hx = x + w / 2 + 28 + Math.sin(a + 1.6) * 52, hy = y + 84 - Math.cos(a + 1.6) * -52 - 60; ctx.lineTo(hx, hy); ctx.stroke();
+  ell(hx, hy, 10, 10, '#f2c4a0');
+  for (let i = 0; i < 2; i++) { const p = (T * .6 + i * .5) % 1; ctx.globalAlpha = 1 - p; txt('❤', x + w / 2 + 40 + Math.sin(p * 6) * 12, y - 10 - p * 70, 28, '#ff5c8a'); ctx.globalAlpha = 1; }
 }
 /* ---------- Big Sue ---------- */
 function drawSue(x, y, talk) {
@@ -1099,6 +1163,12 @@ function buildLevel(i) {
   things.sort((a, b) => a.x - b.x);
   return { L, i, len, bins, things, depot: len - 500, tea: Math.round(len * .5) };
 }
+// pick a plain house (not a shop, park or school) about a third of the way along for Tanya's window
+function tanyaBlock(len) {
+  let b = Math.floor(((len * .34 - MATT_SX) * .5 + 700) / 300);
+  for (let k = 0; k < 40; k++, b++) { const z = ((Math.floor(b / 8) % 6) + 6) % 6, zz = ((b % 8) + 8) % 8; if (z === 1 || z === 2 || (z === 4 && (zz === 3 || zz === 4)) || rnd(b + 11) < .1) continue; return b; }
+  return b;
+}
 function newRun(i) {
   const lv = buildLevel(i), rank = rankOf(P());
   return {
@@ -1108,7 +1178,7 @@ function newRun(i) {
     pops: [], flying: [], dust: [], open: -1, openT: 0, sue: 0, count: 0, ended: 0, endT: 0, teaOn: 0, teaDone: false, final: false,
     dogOn: false, dogX: 0, tripCd: 4, sayT: 0, beat: 0, beatN: 0, cp: null, banner: null,
     bs: 1, slowOn: false, wait: null, good: 0, badT: [], mouth: null, mouthCd: 4, quick: 0,
-    mode: '', phone: null, phoneCd: 16 + Math.random() * 8, phoneN: 0, calls: 0, shopWant: 0, shopGot: 0, card: null, flash: 0, catchScore: 0
+    mode: '', tanyaB: tanyaBlock(lv.len), tanyaHi: false, phone: null, phoneCd: 16 + Math.random() * 8, phoneN: 0, calls: 0, shopWant: 0, shopGot: 0, card: null, flash: 0, catchScore: 0
   };
 }
 function startLevel(i, fromTea) {
@@ -1239,6 +1309,7 @@ function update(dt) {
   G.sayT -= dt; if (G.sayT <= 0) $('say').classList.remove('on');
   G.mouthCd -= dt; if (G.mouth) { G.mouth.a += dt; if (G.mouth.a > 2.2) G.mouth = null; }
   phoneTick(dt); G.flash = Math.max(0, G.flash - dt);
+  if (!G.tanyaHi && G.tanyaB * 300 - cam * .5 + 90 < MATT_SX + 260) { G.tanyaHi = true; if (!G.phone) G.mouth = { t: 'Hiya Tanya! 👋', a: 0, good: 1 }; sfx('good'); }
   G.openT -= dt; if (G.openT <= 0) G.open = -1;
   G.slow = Math.max(0, G.slow - dt * .8); G.shake = Math.max(0, G.shake - dt);
   beatTick(dt);
@@ -1268,8 +1339,8 @@ function update(dt) {
   G.vy += (IN.a && G.holdJ > 0 && G.vy < 0 ? 1650 : 3300) * dt;
   // --- move forward, never stopping ---
   const nb = nextBin();
-  if (nb && !nb.choice && G.x + sp * dt > nb.x - 70) {
-    G.x = Math.max(G.x, nb.x - 70);
+  if (nb && !nb.choice && G.x + sp * dt > nb.x - 210) {
+    G.x = Math.max(G.x, nb.x - 210);
     if (!G.wait) { G.wait = nb; nb.waited = 1; G.combo = 0; badThing(); say(pick(["Errr… which side, Sue?!", 'Ummm… left? Right? Help!', 'Hang on… which bit of the lorry?'])); sfx('wah'); }
     if (G.ground) G.st = 'idle';
   } else { G.x += sp * dt; G.wait = null; }
@@ -1477,7 +1548,7 @@ function mouthBubble(mx, my) {
   const m = G.mouth; if (!m) return;
   const C1 = ['#ffe3df', '#fff6c8', '#ffffff'][m.good], C2 = ['#e2463a', '#f2b02a', '#173047'][m.good], C3 = ['#b0281c', '#8a5a00', '#173047'][m.good];
   const a = m.a, s = a < .15 ? a / .15 : 1, al = a > 1.8 ? Math.max(0, (2.2 - a) / .4) : 1;
-  ctx.font = 'bold 46px sans-serif'; const w = Math.max(240, ctx.measureText(m.t).width + 60), bx = clamp(mx + 40, 20, W - w - 20), by = my - 400 - a * 30;
+  ctx.font = 'bold 46px sans-serif'; const w = Math.max(240, ctx.measureText(m.t).width + 60), bx = clamp(mx + 40, 20, W - w - 20), by = my - 400 - a * 30 - (G.mode !== 'catch' && (() => { const ab = activeBin(); return ab && !ab.choice && ab.x - G.x < 700; })() ? 170 : 0);
   ctx.save(); ctx.globalAlpha = al; ctx.translate(bx, by); ctx.scale(s, s);
   poly([30, 90, 70, 90, Math.min(w - 20, Math.max(10, mx - bx + 20)), 150], C1);
   rr(0, 0, w, 96, 40, C1); ctx.lineWidth = 5; ctx.strokeStyle = C2; ctx.beginPath(); ctx.roundRect(0, 0, w, 96, 40); ctx.stroke();
@@ -1505,7 +1576,7 @@ function drawGame() {
     if (b.gold && !b.done) goldGlow(x, y);
     const full = !b.done || b.sticker, top = BIN_TOP[b.type] * BIN_S;
     if (b === ab && !b.done) { ctx.globalAlpha = .35 + .2 * Math.sin(T * 6); ell(x, y - top / 2, 120, top / 2 + 70, b.gold ? '#ffd34d' : '#ffffff'); ctx.globalAlpha = 1; }
-    drawBin(b.type, x, y, { s: BIN_S, sticker: b.sticker, lid: full ? -2.75 : (b.done === 'ok' || b.done === 'bad') ? -.5 : 0 });
+    drawBin(b.type, x, y, { s: BIN_S, flip: 1, sticker: b.sticker, lid: full ? -2.75 : (b.done === 'ok' || b.done === 'bad') ? -.5 : 0 });
     if (full) binItems(b, x, y - top);
     binTag(b.type, x, y - top * .42);
     const above = y - top - 190;
