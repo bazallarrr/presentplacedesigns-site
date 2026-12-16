@@ -87,13 +87,13 @@ input[type=range]{width:520px;height:60px}
 #touch{position:absolute;inset:0;pointer-events:none;display:none}
 #touch.on{display:block}
 #stage.small #touch button{width:200px;height:200px;font-size:76px}
-#stage.small #tR{left:270px}#stage.small #tX{right:260px;bottom:130px}#stage.small #tB{right:40px;bottom:270px}#stage.small #tY{right:270px;bottom:360px}
+#stage.small #tR{left:250px}#stage.small #tL{left:30px;bottom:24px}#stage.small #tR{bottom:24px}#stage.small #tA{right:30px;bottom:24px}#stage.small #tX{right:240px;bottom:24px}#stage.small #tB{right:450px;bottom:24px}#stage.small #tY{right:660px;bottom:24px}
 #stage.small #hLvl,#stage.small #hScore{margin-left:100px}
 #stage.small .home,#stage.small .pauseBtn{transform:scale(2);transform-origin:top left}
 #touch button{pointer-events:auto;position:absolute;border-radius:50%;width:150px;height:150px;font-size:56px;font-weight:700;color:#fff;background:#ffffff38;border:5px solid #ffffff88;box-shadow:none}
 #tL{left:40px;bottom:40px}#tR{left:220px;bottom:40px}
-#tA{right:40px;bottom:40px;background:#2fa84fbb!important}#tX{right:220px;bottom:110px;background:#2b6fd6bb!important}
-#tB{right:40px;bottom:230px;background:#e2463abb!important}#tY{right:220px;bottom:290px;background:#e8b21cbb!important}
+#tA{right:40px;bottom:40px;background:#2fa84f77!important}#tX{right:220px;bottom:110px;background:#2b6fd677!important}
+#tB{right:40px;bottom:230px;background:#e2463a77!important}#tY{right:220px;bottom:290px;background:#e8b21c77!important}
 /* speech for Big Sue */
 #sue{position:absolute;left:520px;top:300px;width:900px;background:#fff;color:var(--ink);border-radius:40px;padding:30px 40px;font-size:42px;font-weight:600;box-shadow:0 10px 0 #17304766;display:none}
 #sue.on{display:block}
@@ -979,10 +979,32 @@ const MATT_LINES = {
   refuse: ['Not in MY bin!', 'Sorry, not this one!', 'Who puts a telly in a bin?!'], near: ['Close one!', 'Phew!', 'Ooh, that was close!']
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
+// Matt's speech bubble: showing off after a good run, the opposite after a bad patch
+const MOUTH = {
+  good: [["Did I just do that?!", "I'm… actually good?!", 'Look, Sue! LOOK!', 'Beginner’s luck!', "I'm SOOO good!!!"],
+         ["I'm SOOO good!!!", 'Too easy!', 'Did you see that, Sue?!', 'Smooth as a new bin bag!', 'Natural talent, me!'],
+         ["I'm SOOO good!!!", 'Too easy!', 'Bin Legend, me!', 'Smooth as a new bin bag!', 'Did you see that, Sue?!', 'Somebody film this!'],
+         ["I'm SOOO good!!!", 'Bin Legend, me!', 'Too easy!', 'They should make a game about me!', 'Smooth as a new bin bag!', 'Autographs later!']],
+  bad: [["I'm rubbish at rubbish!", 'Ohh no, not again…', 'My legs have gone wobbly!', "Sue's going to be cross…", 'Oops! Oops! OOPS!'],
+        ["I'm rubbish at rubbish!", 'Nobody saw that, right?', 'My legs have gone wobbly!', "Sue's going to be cross…"],
+        ['Nobody saw that, right?', "I'm rubbish at rubbish!", 'Just warming up!', "Sue's going to be cross…"],
+        ['Even legends slip!', 'Nobody saw that, right?', 'Just warming up!', "I'm rubbish at rubbish!"]]
+};
+function mouthLine(kind) {
+  const bag = (G.bag = G.bag || {}), key = kind + G.rank;
+  if (!bag[key] || !bag[key].length) bag[key] = MOUTH[kind][G.rank].slice().sort(() => Math.random() - .5);
+  return bag[key].pop();
+}
+function goodThing() { G.good++; if (G.good >= 5 && G.mouthCd <= 0) { G.mouth = { t: mouthLine('good'), a: 0, good: 1 }; G.mouthCd = 10; G.good = 0; tone(1180, .12, 'square', .05); } }
+function badThing() {
+  G.good = 0; G.badT.push(G.time); G.badT = G.badT.filter(t => G.time - t < 8);
+  if (G.badT.length >= 2 && G.mouthCd <= 0) { G.mouth = { t: mouthLine('bad'), a: 0, good: 0 }; G.mouthCd = 10; G.badT = []; }
+}
 
 let G = null;
 const FEET = 885, MATT_SX = 740, LORRY_GAP = 680, LORRY_S = .85; // whole lorry on screen, even on phones
-const RUN_BASE = 560, RUN_RANK = 30, DIFF_SPEED = [.82, 1, 1.15], LOOK = [3, 2.3, 1.7], TRIP = [.07, .025, 0, 0];
+const RUN_BASE = 560, RUN_RANK = 30, DIFF_SPEED = [.82, 1, 1.15], TRIP = [.07, .025, 0, 0];
+const SEE = 1120, BIN_SLOW = [.5, .65, 1], BIN_S = 1.55; // bins are picked from as soon as they are on screen; slow-down near a bin while you choose
 
 function buildLevel(i) {
   const L = LEVELS[i], seed = i * 1000 + 7, things = [], bins = [];
@@ -997,7 +1019,7 @@ function buildLevel(i) {
     const r = rnd(seed + b * 3);
     let type = L.comps[rnd(seed + b * 41) < .5 ? 0 : 1];
     if (r < L.notToday) { const others = Object.keys(BINS).filter(t => !L.comps.includes(t)); type = others[Math.floor(rnd(seed + b * 5) * others.length)]; }
-    const pool = ITEMS[type], n = 3 + Math.floor(rnd(seed + b * 7) * 2), items = [];
+    const pool = ITEMS[type], n = i < 2 ? 2 : i < 4 ? 3 : 3 + Math.floor(rnd(seed + b * 7) * 2), items = [];
     for (let j = 0; j < n; j++) items.push(pool[Math.floor(rnd(seed + b * 11 + j) * pool.length)]);
     let wrong = -1;
     if (b > 1 && rnd(seed + b * 13) < L.wrong) {
@@ -1037,7 +1059,8 @@ function newRun(i) {
     st: 'run', stT: 0, lx: -360, time: 0, score: 0, correct: 0, mistakes: 0, missed: 0, pulled: 0, litter: 0, golds: 0,
     combo: 0, bestCombo: 0, jumps: 0, bumps: 0, near: 0, slow: 0, shake: 0,
     pops: [], flying: [], dust: [], open: -1, openT: 0, sue: 0, count: 0, ended: 0, endT: 0, teaOn: 0, teaDone: false, final: false,
-    dogOn: false, dogX: 0, tripCd: 4, sayT: 0, beat: 0, beatN: 0, cp: null, banner: null
+    dogOn: false, dogX: 0, tripCd: 4, sayT: 0, beat: 0, beatN: 0, cp: null, banner: null,
+    bs: 1, slowOn: false, wait: null, good: 0, badT: [], mouth: null, mouthCd: 4, quick: 0
   };
 }
 function startLevel(i, fromTea) {
@@ -1074,11 +1097,11 @@ function runSpeed() {
   if (G.slow > 0) s *= .45 + .55 * (1 - G.slow);
   if (G.st === 'hop') s *= .7;
   if (G.st === 'skid') s *= 1.25;
-  return s;
+  return s * (G.bs ?? 1);
 }
 /* ---------- the next bin to decide on ---------- */
 function nextBin() { return G.bins.find(b => !b.done && b.x > G.x - 40); }
-function activeBin() { const b = nextBin(); return b && (b.x - G.x) < LOOK[SAVE.diff] * runSpeed() ? b : null; }
+function activeBin() { const b = nextBin(); return b && (b.x - G.x) < SEE ? b : null; }
 const nearBin = () => activeBin(); // name kept for the test hooks
 
 /* ---------- drum beat that speeds up with Matt ---------- */
@@ -1111,6 +1134,7 @@ function update(dt) {
   if (G.ended) { G.endT += dt; G.st = 'dance'; if (G.endT > 2.4 && G.ended === 1) { G.ended = 2; finish(); } return; }
   G.time += dt;
   G.sayT -= dt; if (G.sayT <= 0) $('say').classList.remove('on');
+  G.mouthCd -= dt; if (G.mouth) { G.mouth.a += dt; if (G.mouth.a > 2.2) G.mouth = null; }
   G.openT -= dt; if (G.openT <= 0) G.open = -1;
   G.slow = Math.max(0, G.slow - dt * .8); G.shake = Math.max(0, G.shake - dt);
   beatTick(dt);
@@ -1119,11 +1143,18 @@ function update(dt) {
   // --- bin choices: ◀ ▶ pick a side, B leave, Y pull out ---
   const ab = activeBin();
   if (ab) {
+    const was = ab.choice;
     if (pressed.left) { ab.choice = 'L'; sfx('pop'); }
     if (pressed.right) { ab.choice = 'R'; sfx('pop'); }
     if (pressed.b) { ab.choice = 'B'; sfx('pop'); }
     if (pressed.y) pullOut(ab);
+    if (!was && ab.choice && !ab.waited && ab.x - G.x > 560) ab.quick = 1; // chose early: Quick eye! bonus if right
   }
+  // slow down while a bin is waiting for a choice (not on Hard); zoom back once you choose
+  const want = ab && !ab.choice && ab.x - G.x < 1000 ? BIN_SLOW[SAVE.diff] : 1;
+  G.bs += (want - G.bs) * Math.min(1, dt * (want < G.bs ? 3 : 6));
+  if (want < 1 && !G.slowOn) { G.slowOn = true; tone(700, .35, 'sine', .05, 260); }
+  if (want === 1) G.slowOn = false;
   // --- jump (hold A to go higher), duck with ▼ ---
   if (pressed.a) G.buf = .14;
   G.buf -= dt; G.coyote = G.ground ? .1 : G.coyote - dt;
@@ -1132,13 +1163,18 @@ function update(dt) {
   G.holdJ -= dt;
   G.vy += (IN.a && G.holdJ > 0 && G.vy < 0 ? 1650 : 3300) * dt;
   // --- move forward, never stopping ---
-  G.x += sp * dt;
+  const nb = nextBin();
+  if (nb && !nb.choice && G.x + sp * dt > nb.x - 70) {
+    G.x = Math.max(G.x, nb.x - 70);
+    if (!G.wait) { G.wait = nb; nb.waited = 1; G.combo = 0; badThing(); say(pick(["Errr… which side, Sue?!", 'Ummm… left? Right? Help!', 'Hang on… which bit of the lorry?'])); sfx('wah'); }
+    if (G.ground) G.st = 'idle';
+  } else { G.x += sp * dt; G.wait = null; }
   let ny = G.y + G.vy * dt;
   const gnd = groundAt(G.x);
   if (ny >= gnd && G.vy >= 0) { if (!G.ground && G.vy > 900) { sfx('land'); for (let i = 0; i < 6; i++) G.dust.push({ x: G.x - 20 + i * 8, y: gnd, a: 0, v: (i - 3) * 40 }); } ny = gnd; G.vy = 0; G.ground = true; }
   else if (ny < gnd - 1) G.ground = false;
   G.y = ny;
-  if (!['tip', 'refuse', 'bump', 'trip', 'hop', 'skid'].includes(G.st)) G.st = !G.ground ? 'jump' : G.duck ? 'duck' : 'run';
+  if (!['tip', 'refuse', 'bump', 'trip', 'hop', 'skid'].includes(G.st)) G.st = !G.ground ? 'jump' : G.duck ? 'duck' : G.wait ? 'idle' : 'run';
   if (G.ground && G.st === 'run' && Math.random() < dt * 8) G.dust.push({ x: G.x - 30, y: FEET, a: 0, v: -60 });
   G.dust.forEach(d => { d.a += dt; d.x += d.v * dt; }); while (G.dust.length && G.dust[0].a > .6) G.dust.shift();
   // trainee trips over his laces now and then
@@ -1149,7 +1185,7 @@ function update(dt) {
     if (t.x > G.x + 2400) break;
     const o = OB[t.k];
     if (o && o.v && !t.hit && t.x - G.x < 1900 && t.x > G.x - 600) t.x -= o.v * dt; // coming towards Matt
-    if (t.k === 'lit') { if (!t.got && Math.abs(G.x - t.x) < 70 && Math.abs((G.y - 150) - t.y) < 150) { t.got = 1; G.score += 10; G.litter++; sfx('pop'); pop(t.x, t.y - 50, '+10', '#7fd6c4'); } continue; }
+    if (t.k === 'lit') { if (!t.got && Math.abs(G.x - t.x) < 70 && Math.abs((G.y - 150) - t.y) < 150) { t.got = 1; G.score += 10; G.litter++; goodThing(); sfx('pop'); pop(t.x, t.y - 50, '+10', '#7fd6c4'); } continue; }
     if (t.k === 'dogJoin') { if (!G.dogOn && G.x > t.x) { G.dogOn = true; G.dogX = G.x - 600; say('Aww, a dog wants to help!'); } continue; }
     if (!o) continue;
     if (t.k === 'pigeons') { if (!t.fly && t.x - G.x < 260) { t.fly = .001; sfx('squeak'); } if (t.fly) t.fly += dt; continue; }
@@ -1159,13 +1195,13 @@ function update(dt) {
     if (o.kind === 'duck') {
       const mattTop = G.y - (G.st === 'duck' ? 140 : 255);
       if (over && mattTop < 730) hitThing(t, o);
-      else if (G.x - 30 > t.x + o.w) { t.passed = 1; if (G.st === 'duck') { G.score += 25; pop(G.x, G.y - 300, 'Ducked! +25', '#7fd6c4'); } }
+      else if (G.x - 30 > t.x + o.w) { t.passed = 1; if (G.st === 'duck') { G.score += 25; goodThing(); pop(G.x, G.y - 300, 'Ducked! +25', '#7fd6c4'); } }
       continue;
     }
     if (o.kind === 'plat') {
       const top = FEET - o.h;
       if (over && G.y > top + 16) hitThing(t, o);
-      else if (t.coins && over && G.y <= top + 2 && G.ground) { G.score += 15 * t.coins; G.litter += t.coins; pop(t.x + o.w / 2, top - 120, '+' + 15 * t.coins + ' coins!', '#ffd34d'); t.coins = 0; sfx('good'); }
+      else if (t.coins && over && G.y <= top + 2 && G.ground) { G.score += 15 * t.coins; G.litter += t.coins; pop(t.x + o.w / 2, top - 120, '+' + 15 * t.coins + ' coins!', '#ffd34d'); t.coins = 0; goodThing(); sfx('good'); }
       if (G.x - 30 > t.x + o.w) { t.passed = 1; G.jumps++; G.score += 10; }
       continue;
     }
@@ -1176,6 +1212,7 @@ function update(dt) {
     if (over) { t.minClear = Math.min(t.minClear ?? 999, top - G.y); if (G.y > top + 12) hitThing(t, o); }
     else if (G.x - 30 > t.x + o.w) {
       t.passed = 1; G.jumps++;
+      goodThing();
       if (t.minClear !== undefined && t.minClear < 45) { G.near++; G.score += 25; pop(G.x, G.y - 320, pick(MATT_LINES.near) + ' +25', '#7fd6c4'); tone(990, .1, 'square', .06); }
       else G.score += 10;
     }
@@ -1203,7 +1240,7 @@ function update(dt) {
   if (G.x >= G.depot) { G.ended = 1; G.endT = 0; sfx('cheer'); banner('DEPOT!', '#8ff0a4'); say('Made it to the depot!'); }
 }
 function hitThing(t, o) {
-  t.hit = 1; G.bumps++; G.slow = 1; G.shake = .35;
+  t.hit = 1; G.bumps++; G.slow = 1; G.shake = .35; badThing();
   G.st = o.kind === 'low' ? 'trip' : 'bump'; G.stT = .55;
   say(pick(o.kind === 'duck' ? MATT_LINES.duck : MATT_LINES.bump));
   sfx('boing'); noise(.15, .2, 400);
@@ -1214,7 +1251,9 @@ function groundAt(x) {
   return g;
 }
 const comboMult = () => Math.min(4, 1 + Math.floor(G.combo / 3));
-function addCombo() {
+function addCombo(b) {
+  goodThing();
+  if (b && b.quick) { G.score += 25; G.quick++; pop(G.x, G.y - 480, 'Quick eye! +25', '#7fd6c4'); }
   G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
   const m = comboMult();
   if (G.combo >= 3 && G.combo % 3 === 0) { banner(G.combo >= 9 ? 'ON FIRE! x' + m : 'COMBO x' + m, G.combo >= 9 ? '#ff5a2a' : '#ffd34d'); tone(880, .1, 'square', .07); tone(1320, .2, 'square', .07, 0, .1); }
@@ -1225,11 +1264,11 @@ function tipBin(b, side) {
   b.items.forEach((it, j) => G.flying.push({ e: it[0], x0: sx - 20 + j * 24, y0: sy, x1: hx + (j - 1) * 30, y1: hy, p: -j * .06, d: .6 }));
   G.open = side; G.openT = 1; if (G.ground) { G.st = 'tip'; G.stT = .35; }
   sfx('clang'); sfx('tip');
-  if (b.wrong >= 0) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Contaminated! ' + b.items[b.wrong][0], '#ff8a7a'); say(pick(MATT_LINES.bad)); }
-  else if (!G.L.comps.includes(b.type)) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Not collected today!', '#ff8a7a'); say("Matt, that's not today's bin!", 'Big Sue'); }
-  else if (comp !== b.type) { b.done = 'bad'; G.mistakes++; G.combo = 0; sfx('wah'); pop(sx, sy - 80, 'Mixed up! Wrong side', '#ff8a7a'); say(pick(MATT_LINES.bad)); }
+  if (b.wrong >= 0) { b.done = 'bad'; G.mistakes++; G.combo = 0; badThing(); sfx('wah'); pop(sx, sy - 80, 'Contaminated! ' + b.items[b.wrong][0], '#ff8a7a'); say(pick(MATT_LINES.bad)); }
+  else if (!G.L.comps.includes(b.type)) { b.done = 'bad'; G.mistakes++; G.combo = 0; badThing(); sfx('wah'); pop(sx, sy - 80, 'Not collected today!', '#ff8a7a'); say("Matt, that's not today's bin!", 'Big Sue'); }
+  else if (comp !== b.type) { b.done = 'bad'; G.mistakes++; G.combo = 0; badThing(); sfx('wah'); pop(sx, sy - 80, 'Mixed up! Wrong side', '#ff8a7a'); say(pick(MATT_LINES.bad)); }
   else {
-    b.done = 'ok'; G.correct++; addCombo();
+    b.done = 'ok'; G.correct++; addCombo(b);
     const pts = (b.gold ? 500 : 100) * comboMult(); G.score += pts;
     if (b.gold) { G.golds++; banner('GOLDEN BIN! +' + pts, '#ffd34d'); sfx('cheer'); }
     else pop(sx, sy - 80, '+' + pts + (comboMult() > 1 ? '  x' + comboMult() : ''), '#8ff0a4', comboMult() > 1);
@@ -1238,9 +1277,9 @@ function tipBin(b, side) {
 }
 function leaveBin(b) {
   if (G.ground) { G.st = 'refuse'; G.stT = .45; }
-  if (b.wrong >= 0) { b.done = 'ok'; b.sticker = 'Sorry!'; G.correct++; addCombo(); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Good spot! +' + 100 * comboMult(), '#ffd34d'); say(b.items[b.wrong][2], 'Owner'); }
-  else if (!G.L.comps.includes(b.type)) { b.done = 'ok'; b.sticker = 'Not today'; G.correct++; addCombo(); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Right! Not today +' + 100 * comboMult(), '#ffd34d'); }
-  else { b.done = 'bad'; b.sticker = ''; G.mistakes++; G.combo = 0; sfx('wah'); pop(G.x, G.y - 400, 'That bin was fine!', '#ff8a7a'); say('Hey! That was fine!', 'Owner'); }
+  if (b.wrong >= 0) { b.done = 'ok'; b.sticker = 'Sorry!'; G.correct++; addCombo(b); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Good spot! +' + 100 * comboMult(), '#ffd34d'); say(b.items[b.wrong][2], 'Owner'); }
+  else if (!G.L.comps.includes(b.type)) { b.done = 'ok'; b.sticker = 'Not today'; G.correct++; addCombo(b); G.score += 100 * comboMult(); sfx('good'); pop(G.x, G.y - 400, 'Right! Not today +' + 100 * comboMult(), '#ffd34d'); }
+  else { b.done = 'bad'; b.sticker = ''; G.mistakes++; G.combo = 0; badThing(); sfx('wah'); pop(G.x, G.y - 400, 'That bin was fine!', '#ff8a7a'); say('Hey! That was fine!', 'Owner'); }
 }
 function pullOut(b) {
   if (b.wrong < 0) { pop(b.x, 560, 'Nothing wrong in there!', '#ffffff'); return; }
@@ -1304,6 +1343,34 @@ function drawThing(t, x) {
   else if (k === 'scooter') scooterKid(x, y);
 }
 function coinRow(t, x, top) { if (!t.coins) return; for (let i = 0; i < t.coins; i++) { const cx = x + 30 + i * 40, cy = top - 60 + Math.sin(T * 5 + i) * 6; ell(cx, cy, 15, 15, '#f2b02a'); ell(cx, cy, 10, 10, '#ffd34d'); txt('£', cx, cy + 6, 16, '#b07a10'); } }
+const BIN_TOP = { gen: 112, rec: 112, gar: 112, card: 72, gla: 60, food: 74 };
+// the rubbish pokes out of the top of the bin so you can see it coming
+function binItems(b, x, topY) {
+  const n = b.items.length, sp = Math.min(80, 210 / Math.max(1, n - 1)), easy = SAVE.diff === 0;
+  b.items.forEach((it, j) => {
+    const bad = j === b.wrong, dx = (j - (n - 1) / 2) * sp, lift = (j % 2 ? 26 : 0) + (bad && SAVE.diff < 2 ? 26 : 0);
+    let rot = (j - (n - 1) / 2) * .22;
+    if (bad && easy) rot += Math.sin(T * 14) * .22;
+    ctx.save(); ctx.translate(x + dx, topY - 34 - lift); ctx.rotate(rot);
+    if (bad && easy) { ctx.globalAlpha = .55 + .3 * Math.sin(T * 8); ell(0, -4, 62, 62, '#ff5a4a'); ctx.globalAlpha = 1; }
+    ctx.font = (bad && SAVE.diff < 2 ? 108 : 96) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(it[0], 0, 0); ctx.textBaseline = 'alphabetic'; ctx.restore();
+  });
+}
+function binTag(type, x, y) {
+  const n = BINS[type].n, w = n.length * 15 + 26;
+  rr(x - w / 2, y - 20, w, 38, 19, '#ffffffee'); txt(n, x, y + 9, 26, BINS[type].ic === '#1f2024' ? '#173047' : '#173047');
+}
+// Matt's speech bubble, out of his mouth
+function mouthBubble(mx, my) {
+  const m = G.mouth; if (!m) return;
+  const a = m.a, s = a < .15 ? a / .15 : 1, al = a > 1.8 ? Math.max(0, (2.2 - a) / .4) : 1;
+  ctx.font = 'bold 46px sans-serif'; const w = Math.max(240, ctx.measureText(m.t).width + 60), bx = clamp(mx + 40, 20, W - w - 20), by = my - 400 - a * 30;
+  ctx.save(); ctx.globalAlpha = al; ctx.translate(bx, by); ctx.scale(s, s);
+  poly([30, 90, 70, 90, Math.min(w - 20, Math.max(10, mx - bx + 20)), 150], m.good ? '#fff6c8' : '#ffe3df');
+  rr(0, 0, w, 96, 40, m.good ? '#fff6c8' : '#ffe3df'); ctx.lineWidth = 5; ctx.strokeStyle = m.good ? '#f2b02a' : '#e2463a'; ctx.beginPath(); ctx.roundRect(0, 0, w, 96, 40); ctx.stroke();
+  txt(m.t, w / 2, 64, 46, m.good ? '#8a5a00' : '#b0281c'); ctx.restore(); ctx.globalAlpha = 1;
+}
 function drawGame() {
   ctx.save();
   if (G.shake > 0) ctx.translate((Math.random() - .5) * 18 * G.shake, (Math.random() - .5) * 18 * G.shake);
@@ -1322,13 +1389,24 @@ function drawGame() {
     const x = sx(b.x), y = 842;
     if (x < -200 || x > W + 200) continue;
     if (b.gold && !b.done) goldGlow(x, y);
-    drawBin(b.type, x, y, { sticker: b.sticker, lid: (b.done === 'ok' && !b.sticker) || b.done === 'bad' ? -.5 : 0 });
-    if (b.gold && !b.done) txt('★', x, y - 150, 50, '#ffd34d', '#8a5a00');
-    if (b.done === 'ok' && !b.sticker) txt('✔', x, y - 140, 44, '#2fa84f', '#fff');
-    if (b.done === 'miss') txt('?', x, y - 140, 44, '#ff8a7a', '#fff');
-    if (b === ab && b.choice) {
-      const bob = Math.sin(T * 8) * 5, lab = b.choice === 'B' ? 'B' : b.choice === 'L' ? '◀' : '▶', col = b.choice === 'B' ? '#e2463a' : '#173047';
-      ell(x, y - 196 + bob, 34, 34, col); txt(lab, x, y - 182 + bob, 36, '#fff');
+    const full = !b.done || b.sticker, top = BIN_TOP[b.type] * BIN_S;
+    if (b === ab && !b.done) { ctx.globalAlpha = .35 + .2 * Math.sin(T * 6); ell(x, y - top / 2, 120, top / 2 + 70, b.gold ? '#ffd34d' : '#ffffff'); ctx.globalAlpha = 1; }
+    drawBin(b.type, x, y, { s: BIN_S, sticker: b.sticker, lid: full ? -2.75 : (b.done === 'ok' || b.done === 'bad') ? -.5 : 0 });
+    if (full) binItems(b, x, y - top);
+    binTag(b.type, x, y - top * .42);
+    const above = y - top - 190;
+    if (b.gold && !b.done) txt('★', x, above - 20, 56, '#ffd34d', '#8a5a00');
+    if (b.done === 'ok' && !b.sticker) txt('✔', x, y - top - 40, 50, '#2fa84f', '#fff');
+    if (b.done === 'miss') txt('?', x, y - top - 40, 50, '#ff8a7a', '#fff');
+    if (b === ab && !b.done) {
+      const bob = Math.sin(T * 8) * 5;
+      if (b.choice) {
+        const lab = b.choice === 'B' ? 'B' : b.choice === 'L' ? '◀' : '▶', col = b.choice === 'B' ? '#e2463a' : '#173047';
+        ell(x, above + bob, 38, 38, col); txt(lab, x, above + 14 + bob, 40, '#fff');
+      } else if (SAVE.diff < 2 || G.wait === b) {
+        const w = G.wait === b ? 330 : 270; rr(x - w / 2, above - 36 + bob, w, 64, 32, G.wait === b ? '#ff8a1f' : '#173047ee');
+        txt(G.wait === b ? '◀  ▶  or  B ?' : '◀  ▶  or  B', x, above + 10 + bob, 34, '#fff');
+      }
     }
   }
   if (G.dogOn) dog(sx(G.dogX), 838, ['🦴', '🥾', '🧦', '📰'][Math.floor(T / 4) % 4]);
@@ -1338,6 +1416,7 @@ function drawGame() {
   // Matt (ducking squashes him down)
   if (G.st === 'duck') { ctx.save(); ctx.translate(sx(G.x), G.y); ctx.scale(1.15, .5); drawMatt(0, 0, 'run', 1, G.rank); ctx.restore(); }
   else drawMatt(sx(G.x), G.y, G.st, 1, G.rank);
+  mouthBubble(sx(G.x), G.y);
   for (const f of G.flying) {
     if (f.p < 0) continue;
     const p = f.p, x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p - Math.sin(p * Math.PI) * 260;
@@ -1382,22 +1461,7 @@ function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = .1;
   $('hS').textContent = G.score;
   $('hTime').innerHTML = G.combo >= 3 ? `🔥 x${comboMult()} <small style="font-size:24px">${G.combo} in a row</small>` : `♻️ ${G.correct} / ${G.bins.length}`;
-  const bub = $('bub'), b = G.count > 0 || G.sue || G.teaOn || G.ended ? null : activeBin();
-  if (b) {
-    const easy = SAVE.diff === 0;
-    const sig = b.id + ':' + b.items.length + ':' + easy + ':' + b.choice;
-    if (bub.dataset.sig !== sig) {
-      bub.dataset.sig = sig;
-      const ch = c => b.choice === c ? ' class="ch"' : '';
-      bub.innerHTML = `<div class="note">${b.gold ? '★ GOLDEN ' : ''}${BINS[b.type].n} bin coming up! Pick quick:</div><div class="items">${b.items.map((it, j) => `<div class="it${easy && j === b.wrong ? ' bad' : ''}">${it[0]}<small>${it[1]}</small></div>`).join('')}</div>
-        <div class="opts"><span${ch('L')}><span class="pad pX" style="background:#173047">◀</span>${BINS[G.L.comps[0]].n}</span><span${ch('B')}><span class="pad pB">B</span>Leave it</span><span><span class="pad pY">Y</span>Pull out</span><span${ch('R')}>${BINS[G.L.comps[1]].n}<span class="pad pX" style="background:#173047">▶</span></span></div>
-        <div class="tbar"><b id="tb"></b></div>`;
-    }
-    const x = clamp(b.x - cam - 400, 20, W - 820); bub.style.left = x + 'px'; bub.style.top = '170px';
-    bub.classList.add('on'); bub.classList.toggle('gold', !!b.gold);
-    const left = (b.x - G.x) / (LOOK[SAVE.diff] * runSpeed());
-    if ($('tb')) $('tb').style.width = clamp(left * 100, 0, 100) + '%';
-  } else { bub.classList.remove('on'); bub.dataset.sig = ''; }
+  $('bub').classList.remove('on');
 }
 /* ======================= SCREENS ======================= */
 let curScr = 'sTitle', focusI = 0;
