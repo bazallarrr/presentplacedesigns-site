@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 22;
+self.ARCADE_VERSION = 23;
 
 self.ARCADE_GAMES = [
   {
@@ -75,6 +75,16 @@ self.ARCADE_GAMES = [
     colour: "#2F9A5C",
     by: "Family",
     added: "2026-12-16",
+    orient: "landscape"
+  },
+  {
+    file: "fairview-fixers.html",
+    name: "Fairview Fixers",
+    emoji: "🔨",
+    colour: "#1F6F5C",
+    by: "Family",
+    added: "2026-12-17",
+    hidden: true, // grown-ups' game: hold the arcade title to open it
     orient: "landscape"
   }
 ];

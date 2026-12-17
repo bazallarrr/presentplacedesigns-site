@@ -116,6 +116,19 @@ if sys.argv[2] == 'bin-day-hero':
         d.ellipse((wx - 34, 398, wx + 34, 466), fill=(26, 26, 30)); d.ellipse((wx - 14, 418, wx + 14, 446), fill=(170, 176, 184))
     im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', (S, S), 0), m))
     im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'fairview-fixers':
+    # paint roller over a green Fairview tile with a yellow spirit level
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(31, 111, 92))
+    d.rounded_rectangle((70, 360, 442, 430), 22, fill=(255, 207, 63), outline=(43, 34, 32), width=8)
+    d.rounded_rectangle((206, 374, 306, 416), 20, fill=(201, 242, 166), outline=(43, 34, 32), width=5)
+    d.ellipse((240, 384, 272, 406), fill=(255, 255, 255))
+    d.rounded_rectangle((110, 90, 402, 190), 40, fill=(142, 201, 196), outline=(43, 34, 32), width=10)
+    d.line((256, 190, 256, 240), fill=(154, 163, 173), width=18); d.line((256, 240, 330, 240), fill=(154, 163, 173), width=18)
+    d.line((330, 240, 330, 330), fill=(154, 163, 173), width=18)
+    d.rounded_rectangle((308, 300, 352, 352), 10, fill=(43, 34, 32))
+    for x, y, r in ((140, 250, 18), (176, 290, 10), (390, 260, 12)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(142, 201, 196))
+    im.save(sys.argv[1]); sys.exit(0)
 if sys.argv[2] == 'happy-paws':
     # white paw print on a pink tile
     d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(224, 90, 154))
