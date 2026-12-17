@@ -75,7 +75,7 @@ fi
 # stand-alone game app: the game itself becomes the start page, with its own name and icon
 if [ -n "${SINGLE_GAME:-}" ]; then
   G="$OUT/assets/games"; tmp=$(mktemp -d)
-  sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
+  sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn,.arcadeOnly{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
   rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
   sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
   python3 - "$OUT/res/drawable/icon.png" "$SINGLE_GAME" <<'PYEOF'
@@ -100,6 +100,42 @@ if sys.argv[2] == 'christmas-bingo':
     d.polygon([(bx, by), (bx - 90, by - 55), (bx - 95, by + 30)], fill=g)
     d.polygon([(bx, by), (bx + 90, by - 55), (bx + 95, by + 30)], fill=g)
     d.ellipse((bx - 24, by - 24, bx + 24, by + 24), fill=(255, 213, 74))
+    im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'bin-day-hero':
+    # green wheelie bin on a sunny street, hi-vis stripe
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(82, 170, 235))
+    d.ellipse((330, 40, 470, 180), fill=(255, 226, 110))
+    d.rectangle((0, 400, S, S), fill=(78, 86, 98)); d.rectangle((0, 392, S, 412), fill=(200, 206, 212))
+    m = Image.new('L', (S, S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=255)
+    d.polygon([(150, 170), (362, 170), (346, 420), (166, 420)], fill=(47, 154, 92))
+    d.rectangle((150, 170, 362, 186), fill=(36, 120, 70))
+    d.polygon([(132, 150), (380, 150), (372, 178), (140, 178)], fill=(30, 104, 60))
+    d.rounded_rectangle((210, 128, 302, 154), 10, fill=(30, 104, 60))
+    d.rectangle((158, 290, 354, 322), fill=(255, 138, 31)); d.rectangle((158, 300, 354, 310), fill=(245, 245, 245))
+    for wx in (180, 332):
+        d.ellipse((wx - 34, 398, wx + 34, 466), fill=(26, 26, 30)); d.ellipse((wx - 14, 418, wx + 14, 446), fill=(170, 176, 184))
+    im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', (S, S), 0), m))
+    im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'fairview-fixers':
+    # paint roller over a green Fairview tile with a yellow spirit level
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(31, 111, 92))
+    d.rounded_rectangle((70, 360, 442, 430), 22, fill=(255, 207, 63), outline=(43, 34, 32), width=8)
+    d.rounded_rectangle((206, 374, 306, 416), 20, fill=(201, 242, 166), outline=(43, 34, 32), width=5)
+    d.ellipse((240, 384, 272, 406), fill=(255, 255, 255))
+    d.rounded_rectangle((110, 90, 402, 190), 40, fill=(142, 201, 196), outline=(43, 34, 32), width=10)
+    d.line((256, 190, 256, 240), fill=(154, 163, 173), width=18); d.line((256, 240, 330, 240), fill=(154, 163, 173), width=18)
+    d.line((330, 240, 330, 330), fill=(154, 163, 173), width=18)
+    d.rounded_rectangle((308, 300, 352, 352), 10, fill=(43, 34, 32))
+    for x, y, r in ((140, 250, 18), (176, 290, 10), (390, 260, 12)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(142, 201, 196))
+    im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'happy-paws':
+    # white paw print on a pink tile
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(224, 90, 154))
+    w = (255, 255, 255)
+    d.ellipse((150, 250, 362, 430), fill=w)
+    for x, y in ((118, 170), (196, 104), (296, 104), (374, 170)):
+        d.ellipse((x - 46, y - 56, x + 46, y + 56), fill=w)
     im.save(sys.argv[1]); sys.exit(0)
 d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(43, 29, 20))
 c, R = S / 2, S * 0.40
