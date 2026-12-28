@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 23;
+self.ARCADE_VERSION = 24;
 
 self.ARCADE_GAMES = [
   {
@@ -85,6 +85,17 @@ self.ARCADE_GAMES = [
     by: "Family",
     added: "2026-12-17",
     hidden: true, // grown-ups' game: hold the arcade title to open it
+    orient: "landscape"
+  },
+  {
+    file: "orrible-little-men.html",
+    name: "You 'Orrible Little Men!",
+    emoji: "🪖",
+    colour: "#4F5D2F",
+    by: "Family",
+    added: "2026-12-28",
+    hidden: true, // grown-ups' game
+    appOnly: true, // phone app only, never on the website
     orient: "landscape"
   }
 ];

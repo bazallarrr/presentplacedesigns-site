@@ -32,7 +32,7 @@ CODE=$((VERSION * 100 + APP_BUILD))
 PKG=com.presentplacedesigns.arcade; APK_NAME=MyGameArcade; ORIENT=fullSensor
 if [ -n "${SINGLE_GAME:-}" ]; then
   GAME_NAME=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');if(!g)process.exit(1);console.log(g.name)")
-  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=${GAME_NAME// /}
+  PKG=com.presentplacedesigns.${SINGLE_GAME//-/}; APK_NAME=$(printf %s "$GAME_NAME" | tr -cd "A-Za-z0-9")
   # per-game screen direction and microphone, from list.js (orient: "landscape" or "any", mic: true)
   ORIENT=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.orient==='landscape'?'sensorLandscape':g.orient==='any'?'fullSensor':'portrait')")
   MIC=$(node -e "global.self={};require('$ROOT/games/list.js');const g=self.ARCADE_GAMES.find(g=>g.file==='$SINGLE_GAME.html');console.log(g.mic?1:'')")
@@ -77,7 +77,7 @@ if [ -n "${SINGLE_GAME:-}" ]; then
   G="$OUT/assets/games"; tmp=$(mktemp -d)
   sed -e '/<a class="home"/d' -e 's|</head>|<style>#homeBtn,.arcadeOnly{display:none!important}</style></head>|' "$G/play/$SINGLE_GAME.html" > "$tmp/index.html"
   rm -rf "$G" && mkdir -p "$G" && mv "$tmp/index.html" "$G/index.html"
-  sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$GAME_NAME</string>|" "$OUT/res/values/strings.xml"
+  python3 -c "import sys,re,html;f=sys.argv[1];n=html.escape(sys.argv[2],quote=False).replace(\"'\",\"\\\\'\");s=open(f).read();open(f,'w').write(re.sub(r'<string name=\"app_name\">[^<]*</string>',lambda m:'<string name=\"app_name\">'+n+'</string>',s))" "$OUT/res/values/strings.xml" "$GAME_NAME"
   python3 - "$OUT/res/drawable/icon.png" "$SINGLE_GAME" <<'PYEOF'
 import sys, math
 from PIL import Image, ImageDraw
@@ -115,6 +115,17 @@ if sys.argv[2] == 'bin-day-hero':
     for wx in (180, 332):
         d.ellipse((wx - 34, 398, wx + 34, 466), fill=(26, 26, 30)); d.ellipse((wx - 14, 418, wx + 14, 446), fill=(170, 176, 184))
     im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', (S, S), 0), m))
+    im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'orrible-little-men':
+    # sergeant major's peaked cap over three gold stripes on an olive tile
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(79, 93, 47))
+    for i in range(3):
+        y = 300 + i * 52; d.line((150, y, 256, y + 62), fill=(241, 215, 122), width=30); d.line((256, y + 62, 362, y), fill=(241, 215, 122), width=30)
+    d.ellipse((96, 190, 416, 262), fill=(29, 42, 29))
+    d.rounded_rectangle((126, 70, 386, 222), 40, fill=(47, 59, 44))
+    d.rectangle((122, 176, 390, 214), fill=(160, 29, 36))
+    d.ellipse((226, 100, 286, 160), fill=(227, 198, 106))
+    d.polygon([(110, 222), (402, 222), (360, 272), (152, 272)], fill=(17, 17, 17))
     im.save(sys.argv[1]); sys.exit(0)
 if sys.argv[2] == 'fairview-fixers':
     # paint roller over a green Fairview tile with a yellow spirit level
@@ -201,6 +212,20 @@ for game in glob.glob(gdir + '/**/*.html', recursive=True):
         src = src.replace('const PRESET_CALLS = {};', 'const PRESET_CALLS = ' + json.dumps(calls, ensure_ascii=False).replace('</', '<\\/') + ';')
         open(game, 'w').write(src)
         print('baked %d voices and %d calls into %s' % (len(v), len(calls), os.path.relpath(game, gdir)))
+PYEOF
+fi
+
+# optional: character voices (name.mp3 files) for a game that has `const GAME_VOICES = {};`. APK only.
+if [ -n "${GAME_VOICES_DIR:-}" ]; then
+  python3 - "$GAME_VOICES_DIR" "$OUT/assets/games" <<'PYEOF'
+import sys, glob, os, base64, json
+vdir, gdir = sys.argv[1], sys.argv[2]
+v = {os.path.basename(f)[:-4]: 'data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in sorted(glob.glob(vdir + '/*.mp3'))}
+for game in glob.glob(gdir + '/**/*.html', recursive=True):
+    src = open(game).read()
+    if 'const GAME_VOICES = {};' in src:
+        open(game, 'w').write(src.replace('const GAME_VOICES = {};', 'const GAME_VOICES = ' + json.dumps(v) + ';'))
+        print('baked %d voices into %s' % (len(v), os.path.relpath(game, gdir)))
 PYEOF
 fi
 
