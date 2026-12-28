@@ -31,6 +31,9 @@ canvas{display:block;touch-action:none}
 <div id="set"><div class="in">
   <button class="close" id="setX">✖ Done</button>
   <h2>⚙️ Settings</h2>
+  <h3>Player name (for the leaderboard)</h3>
+  <div class="row"><input id="pname" maxlength="12" style="font:900 24px Arial;min-height:60px;border-radius:16px;border:3px solid #d9c27a;background:#1d2116;color:#f3e7b6;padding:0 14px;width:300px"></div>
+  <p>Each person types their name before their go. Scores are saved on this phone.</p>
   <h3>Difficulty</h3>
   <div class="row" id="diffRow"><button data-d="0">Civvy</button><button data-d="1">Squaddie</button><button data-d="2">Sergeant Major</button></div>
   <h3>Gaz's face</h3>
@@ -45,7 +48,7 @@ canvas{display:block;touch-action:none}
   <p>Tap a line to play it. If a line plays the wrong words, tell Claude which one.</p>
   <div id="vlist"></div>
   <h3>Start again</h3>
-  <div class="row"><button id="reset">↺ New career (wipes progress)</button></div>
+  <div class="row"><button id="reset">↺ New career (wipes progress)</button> <button id="resetLb">🗑 Clear leaderboards</button></div>
 </div></div>
 <script>
 /* ===================== core: screen, input, sound, save ===================== */
@@ -66,7 +69,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ---------- save ---------- */
 const KEY = 'orrible-little-men-v1';
-const S = Object.assign({ stars: [], best: {}, rank: 0, diff: 1, voice: true, vol: 0.85, face: null, seen: false }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const S = Object.assign({ stars: [], best: {}, lb: {}, name: 'Gaz', rank: 0, diff: 1, voice: true, vol: 0.85, face: null, seen: false }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let FACE_IMG = null;
 function loadFace() { FACE_IMG = null; if (S.face) { const i = new Image(); i.onload = () => FACE_IMG = i; i.src = S.face; } }
@@ -89,12 +92,12 @@ const STAGES = [
   { r: 4, type: 'kit', lvl: 3, name: "CO's Inspection" }, { r: 4, type: 'mess', lvl: 5, name: 'Mess Dinner Night' },
 ];
 const TYPES = {
-  drill: { icon: '🥾', col: '#2f6b8a', how: 'Tap the matching pad when the command hits the box.' },
-  kit: { icon: '🛏️', col: '#6b5a2a', how: "Tap everything that shouldn't be there, or isn't squared away." },
-  range: { icon: '🎯', col: '#7a5a2a', how: 'Hold anywhere, slide to aim, let go to fire. Mind the wind.' },
-  kh: { icon: '🚪', col: '#7a2f2a', how: "Tap the armed targets. Don't hit the civvies." },
-  village: { icon: '🚗', col: '#4a5a3a', how: 'Tap to pop up and shoot. Hold to stay up. Let go to duck.' },
-  mess: { icon: '🍺', col: '#7a3a1a', how: 'Win the boat race, then carry the round without spilling it.' },
+  drill: { label: 'The Square', icon: '🥾', col: '#2f6b8a', how: 'Tap the matching pad when the command hits the box.' },
+  kit: { label: 'Kit Inspection', icon: '🛏️', col: '#6b5a2a', how: "Tap everything that shouldn't be there, or isn't squared away." },
+  range: { label: 'Range', icon: '🎯', col: '#7a5a2a', how: 'Hold anywhere, slide to aim, let go to fire. Mind the wind.' },
+  kh: { label: 'Killing House', icon: '🚪', col: '#7a2f2a', how: "Everyone's in plain clothes. Tap anyone holding a gun. Don't hit the civvies." },
+  village: { label: 'Mock Village', icon: '🚗', col: '#4a5a3a', how: 'Tap to pop up and shoot. Hold to stay up. Let go to duck.' },
+  mess: { label: 'The Mess', icon: '🍺', col: '#7a3a1a', how: 'Win the boat race, then carry the round without spilling it.' },
 };
 const rankStars = r => STAGES.reduce((t, s, i) => t + (s.r === r ? (S.stars[i] || 0) : 0), 0);
 const stageOpen = i => i === 0 || (S.stars[i - 1] || 0) > 0 && STAGES[i].r <= S.rank;
@@ -137,8 +140,9 @@ const SFX = {
 /* ---------- voices (baked into the phone app only) ---------- */
 const GAME_VOICES = {};
 let VO = null, SHOUT = null;
-function say(key, text, who) {
-  SHOUT = { text, who: who || 'sm', t: T, dur: Math.max(2.4, text.length * .065) };
+function say(key, text, who, polite) {
+  SHOUT = { text, who: who || 'sm', t: T, dur: Math.max(polite ? 1 : 2.4, text.length * .065) };
+  if (polite && VO && !VO.paused && !VO.ended) return;
   if (S.voice && GAME_VOICES[key]) { try { if (VO) VO.pause(); VO = new Audio(GAME_VOICES[key]); VO.volume = S.vol; VO.play().catch(() => {}); } catch (e) {} }
 }
 const WHO = { sm: ['SGT MAJOR', '#7a1f2b'], gaz: ['GAZ', '#3f6b2a'], dave: ['DAVE', '#2f5a8a'], civ: ['CIVVY', '#5a5a5a'], ri: ['RANGE INSTRUCTOR', '#7a5a2a'] };
@@ -295,7 +299,16 @@ function target(X, Y, s, kind, o) {
   const card = kind === 'hostile' ? '#d9cfb8' : '#e8e2d2';
   x.save(); x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 16; x.shadowOffsetX = 6;
   x.beginPath(); x.moveTo(-90, -40); x.lineTo(-100, -300); x.quadraticCurveTo(-96, -330, -60, -340); x.lineTo(-40, -350); x.arc(0, -420, 62, Math.PI * .8, Math.PI * .2); x.lineTo(60, -340); x.quadraticCurveTo(96, -330, 100, -300); x.lineTo(90, -40); x.closePath(); x.fillStyle = card; x.fill(); x.restore();
-  if (kind === 'hostile') {
+  if (kind === 'hostile' && o.disguise) {
+    ell(0, -420, 52, 56, o.skin || '#e9b996'); x.beginPath(); x.ellipse(0, -452, 56, 32, 0, Math.PI, 0); x.fillStyle = o.hair || '#6b4a2b'; x.fill();
+    if (o.cap) { x.beginPath(); x.ellipse(0, -462, 58, 26, 0, Math.PI, 0); x.fillStyle = o.cap; x.fill(); rr(-10, -468, 80, 14, 6, o.cap); }
+    ell(-18, -420, 6, 7, '#333'); ell(18, -420, 6, 7, '#333'); line(-14, -396, 14, -396, '#6a3a24', 5);
+    rr(-80, -320, 160, 270, 28, o.top || '#5c8fc2');
+    if (o.gun === 'rifle') { x.save(); x.rotate(-.12); rr(-150, -250, 260, 26, 8, '#222'); rr(40, -260, 70, 20, 6, '#333'); rr(-120, -228, 24, 54, 6, '#222'); x.restore(); }
+    else if (o.gun === 'pistolup') { rr(-34, -310, 26, 62, 6, '#1a1a1a'); rr(-34, -318, 58, 22, 6, '#1a1a1a'); }
+    else { rr(70, -205, 62, 22, 6, '#1a1a1a'); rr(70, -205, 22, 52, 6, '#1a1a1a'); }
+    if (o.hold === 'bag') { rr(-140, -200, 66, 76, 10, '#f4efe2', '#9b9585', 3); line(-124, -200, -107, -230, '#9b9585', 5); line(-90, -200, -107, -230, '#9b9585', 5); }
+  } else if (kind === 'hostile') {
     ell(0, -420, 54, 56, '#3b3b3b'); rr(-46, -436, 92, 26, 10, '#1f1f1f'); ell(-18, -422, 7, 5, '#ddd'); ell(18, -422, 7, 5, '#ddd');
     rr(-80, -320, 160, 270, 28, '#4a4a46');
     x.save(); x.rotate(-.12); rr(-150, -250, 260, 30, 8, '#222'); rr(40, -262, 70, 22, 6, '#333'); rr(-120, -226, 26, 60, 6, '#222'); x.restore();
@@ -366,10 +379,10 @@ const DRILL_CMDS = [
 ];
 const INSULTS = [['sm_otherleft', 'Warne, your OTHER left, you muppet!'], ['sm_armup', 'Get your bloody arm up!'], ['sm_swing', "Swing those arms! You're not pushing a pram!"], ['sm_standstill', 'Stand still! Did I say you could move?']];
 function gameDrill(lvl) {
-  const D = DIFF(), n = [10, 14, 18][lvl - 1], gap = [2.7, 2.2, 1.8][lvl - 1] / D, win = .42 / D, nowX = 160, speed = 430 * D;
+  const D = DIFF(), n = [16, 22, 28][lvl - 1], gap = [1.45, 1.1, .85][lvl - 1] / D, win = .32 / D, nowX = 160, speed = 640 * D;
   const g = { t: 0, score: 0, cmds: [], pops: [], flash: 0, gazOops: 0, stamp: 0, streak: 0, done: false, lastIns: -9 };
   let tt = 4;
-  for (let i = 0; i < n; i++) { g.cmds.push({ c: DRILL_CMDS[lvl === 1 ? i % 4 : Math.floor(Math.random() * 5)], t: tt, res: null, said: false }); tt += gap * (0.85 + Math.random() * .3); }
+  for (let i = 0; i < n; i++) { g.cmds.push({ c: DRILL_CMDS[Math.floor(Math.random() * 5)], t: tt, res: null, said: false }); tt += gap * (Math.random() < .25 ? .6 : 0.85 + Math.random() * .3); }
   g.end = tt + 1.5;
   say('sm_attn', 'Squad… atteeeen… SHUN!');
   const padY = H - 172, padW = 372;
@@ -390,7 +403,7 @@ function gameDrill(lvl) {
   g.update = dt => {
     g.t += dt; g.stamp = Math.max(0, g.stamp - dt); g.gazOops = Math.max(0, g.gazOops - dt);
     for (const c of g.cmds) {
-      if (!c.said && g.t > c.t - 1.35) { c.said = true; say(c.c.v, c.c.cau + ' ' + c.c.exe); }
+      if (!c.said && g.t > c.t - 1.1) { c.said = true; say(c.c.v, c.c.cau + ' ' + c.c.exe, 'sm', true); }
       if (!c.res && g.t > c.t + win) miss(c, 'MISSED!');
     }
     if (!g.dismiss && g.t > g.end - 1.2) { g.dismiss = true; say('sm_dismiss', 'Squad! Dis… MISS!'); }
@@ -540,12 +553,14 @@ function gameRange(lvl) {
     line(1460, 440, 1460, 250, '#ddd', 6); const wf = Math.sin(T * 6) * 10; poly([1460, 252, 1540, 260 + wf, 1540, 310 + wf, 1460, 302], '#d22');
     for (let i = 0; i < 9; i++) rr(i * 240 - 40, H - 120 + (i % 2) * 10, 260, 90, 40, i % 2 ? '#8b7c55' : '#9a8b62', '#6d6143', 3);
   }
-  g.down = p => { if (g.done || g.aim) return; g.aim = { id: p.id, px: p.x, py: p.y, ax: p.x, ay: clamp(p.y - 270, 120, H - 80), t: 0 }; };
-  g.move = p => { const a = g.aim; if (!a || a.id !== p.id) return; a.ax = clamp(a.ax + (p.x - a.px) * .5, 40, W - 40); a.ay = clamp(a.ay + (p.y - a.py) * .5, 120, H - 60); a.px = p.x; a.py = p.y; };
-  g.onUp = p => { const a = g.aim; if (!a || a.id !== p.id) return; const s = swayAt(a); fire(a.ax + s.x, a.ay + s.y); g.aim = null; };
+  g.aim = { ax: W / 2, ay: 470, t: 0, drag: null };
+  g.down = p => { if (g.done) return; g.aim.drag = { id: p.id, px: p.x, py: p.y }; };
+  g.move = p => { const a = g.aim, d = a.drag; if (!d || d.id !== p.id) return; const gain = 1.5; a.ax = clamp(a.ax + (p.x - d.px) * gain, 40, W - 40); a.ay = clamp(a.ay + (p.y - d.py) * gain, 120, H - 60); d.px = p.x; d.py = p.y; };
+  g.onUp = p => { if (g.aim.drag && g.aim.drag.id === p.id) g.aim.drag = null; };
+  function pull() { const a = g.aim, s2 = swayAt(a); fire(a.ax + s2.x, a.ay + s2.y); a.t = 0; }
   function swayAt(a) { const k = sway * (1 + Math.max(0, a.t - 4) * .25); return { x: Math.sin(T * 1.3) * k + Math.sin(T * 3.1) * k * .3, y: Math.sin(T * 1.9 + 1) * k * .8 }; }
   g.update = dt => {
-    g.t += dt; g.tea = Math.max(0, g.tea - dt); if (g.aim) g.aim.t += dt;
+    g.t += dt; g.tea = Math.max(0, g.tea - dt); if (g.tgt && g.tgt.up >= 1) g.aim.t += dt; else g.aim.t = 0;
     if (!g.civDone && g.t > 8) { g.civDone = true; g.civ = { x: -80, gone: false }; say('civ_go', "Scuse me, can I 'ave a go?", 'civ'); }
     if (g.civ && !g.civ.gone) { g.civ.x += 120 * dt; if (g.civ.x > W + 100) g.civ.gone = true; }
     const t = g.tgt;
@@ -564,8 +579,9 @@ function gameRange(lvl) {
       x.fillStyle = rg(sx, sy, R * .65, R, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.75)']]); x.fillRect(sx - R, sy - R, R * 2, R * 2);
       line(sx - R, sy, sx - 22, sy, '#111', 4); line(sx + 22, sy, sx + R, sy, '#111', 4); line(sx, sy + 22, sx, sy + R, '#111', 4); line(sx, sy - R, sx, sy - 22, '#111', 2); ell(sx, sy, 4, 4, '#d22');
       x.restore(); ell(sx, sy, R + 2, R + 2, null, '#1b1b1b', 14);
-      x.globalAlpha = .5; ell(a.px, a.py + 30, 60, 80, '#f0c7a6', '#a77f62', 4); x.globalAlpha = 1;
-    } else if (g.tgt && !g.tgt.down && g.tgt.up >= 1) txt('HOLD anywhere · slide · let go to FIRE', W / 2, 840, 34, '#fff', 'center', '900', 'rgba(0,0,0,.7)', 7);
+      if (!a.drag) txt('Drag anywhere to aim · tap FIRE', W / 2 - 150, 850, 32, '#fff', 'center', '900', 'rgba(0,0,0,.7)', 7);
+    }
+    button('🎯 FIRE', W - 400, H - 250, 370, 220, g.tgt && !g.tgt.down && g.tgt.up >= 1 ? '#b8321e' : '#5a3a2a', pull, null, 64);
     rr(W - 400, 150, 380, 230, 26, 'rgba(18,22,14,.84)');
     txt('WIND', W - 370, 190, 28, '#b9ad86'); txt((g.wind < 0 ? '← ' : g.wind > 0 ? '→ ' : '') + Math.abs(g.wind) + ' mph', W - 370, 240, 42, '#f3e7b6');
     txt('ROUNDS', W - 370, 295, 28, '#b9ad86'); for (let i = 0; i < 10; i++) rr(W - 370 + i * 34, 318, 24, 40, 6, i >= g.used ? '#e0b02a' : '#3b3a2c');
@@ -578,19 +594,26 @@ function gameRange(lvl) {
 }
 
 /* ===================== 4. KILLING HOUSE ===================== */
-const KH_SLOTS = [{ x: 330, y: 870, s: 500 }, { x: 760, y: 630, s: 360 }, { x: 1290, y: 640, s: 330 }, { x: 1690, y: 880, s: 500 }, { x: 1010, y: 640, s: 300 }];
+const KH_SLOTS = [{ x: 330, y: 870, s: 500 }, { x: 760, y: 630, s: 360 }, { x: 1290, y: 640, s: 330 }, { x: 1690, y: 880, s: 500 }, { x: 1010, y: 640, s: 300 }, { x: 560, y: 640, s: 320 }, { x: 1480, y: 640, s: 320 }];
+const LOOKS = { tops: ['#5c8fc2', '#c2565c', '#7a5ca8', '#3fa36a', '#d07a2a', '#e0c04a', '#4a4a4a', '#2a6a8a', '#a8603a'], hair: ['#6b4a2b', '#2d1d10', '#c9a24a', '#1a1a1a', '#8a3a1a', '#b0b0b0'], caps: [null, null, '#2a3a6a', '#7a1f2b', '#222'] };
+const look = () => ({ top: pick(LOOKS.tops), hair: pick(LOOKS.hair), cap: pick(LOOKS.caps) });
 const CIV_LOOKS = [{ hold: 'bag', top: '#5c8fc2' }, { hold: 'phone', top: '#c2565c', hair: '#2d1d10' }, { hold: 'brolly', top: '#7a5ca8', hair: '#c9a24a' }, { hold: 'bag', top: '#3fa36a', hair: '#1a1a1a' }];
 function gameKH(lvl) {
-  const D = DIFF(), rooms = [4, 5, 6][lvl - 1], life = [3.4, 2.7, 2.2][lvl - 1] / D;
-  const g = { room: 0, t: 0, rt: 0, tg: [], ammo: 8, reload: 0, pops: [], splats: [], score: 0, civHits: 0, tags: 0, trans: 1.4, flash: 0, done: false, roomScores: [] };
+  const D = DIFF(), rooms = [4, 5, 6][lvl - 1], life = [2.5, 2.0, 1.6][lvl - 1] / D;
+  const g = { room: 0, t: 0, rt: 0, tg: [], queue: [], nextAt: 0, ammo: 8, reload: 0, pops: [], splats: [], score: 0, civHits: 0, tags: 0, trans: 1.4, flash: 0, done: false, roomScores: [] };
   say('sm_move', "Move! Move! Don't stand there like a lemon!");
   function makeRoom() {
-    g.tg = []; g.rt = 0; g.splats = [];
-    const slots = KH_SLOTS.slice().sort(() => Math.random() - .5), nHost = 2 + (Math.random() < .3 + lvl * .15 ? 1 : 0), nCiv = 1 + (lvl > 1 && Math.random() < .5 ? 1 : 0);
-    const kinds = []; for (let i = 0; i < nHost; i++) kinds.push('hostile'); for (let i = 0; i < nCiv; i++) kinds.push('civvy');
-    kinds.sort(() => Math.random() - .5);
-    kinds.forEach((k, i) => g.tg.push({ ...slots[i], kind: k, at: .3 + i * (0.7 + Math.random() * .6) / D, up: 0, t: 0, state: 'wait', look: pick(CIV_LOOKS) }));
-    g.tg.sort((a, b) => a.s - b.s);
+    g.tg = []; g.rt = 0; g.splats = []; g.nextAt = .4;
+    const nHost = [5, 6, 7][lvl - 1] + Math.floor(Math.random() * 2), nCiv = [3, 3, 4][lvl - 1] + Math.floor(Math.random() * 2);
+    g.queue = []; for (let i = 0; i < nHost; i++) g.queue.push('hostile'); for (let i = 0; i < nCiv; i++) g.queue.push('civvy');
+    g.queue.sort(() => Math.random() - .5);
+  }
+  function spawnNext() {
+    const busy = new Set(g.tg.filter(t => t.up > 0 || t.state === 'up').map(t => t.slotI));
+    const free = KH_SLOTS.map((s, i) => i).filter(i => !busy.has(i)); if (!free.length) return false;
+    const i = pick(free), kind = g.queue.shift(), L = look();
+    const o = kind === 'hostile' ? Object.assign(L, { disguise: true, gun: pick(['pistol', 'pistol', 'pistolup', 'rifle']), hold: Math.random() < .3 ? 'bag' : null }) : Object.assign(L, { hold: pick(['bag', 'phone', 'brolly', 'bag', 'phone']) });
+    g.tg.push({ ...KH_SLOTS[i], slotI: i, kind, up: 0, t: 0, state: 'up', look: o }); g.tg.sort((a, b) => a.s - b.s); return true;
   }
   function shoot(p) {
     if (g.reload > 0 || g.trans > 0) return;
@@ -601,7 +624,7 @@ function gameKH(lvl) {
       const k = t.s / 400, lx = (p.x - t.x) / k, ly = (p.y - t.y) / k;
       if (Math.abs(lx) < 115 && ly < 20 && ly > -490) {
         t.state = 'hit'; SFX.splat(); g.splats.push({ x: p.x, y: p.y, t: g.rt });
-        if (t.kind === 'hostile') { const pts = Math.round(150 + Math.max(0, life - t.t) * 60); g.score += pts; g.pops.push({ s: '+' + pts, x: p.x, y: p.y - 60, a: 0, col: '#9fe38a' }); }
+        if (t.kind === 'hostile') { const pts = Math.round(120 + Math.max(0, life - t.t) * 60); g.score += pts; g.pops.push({ s: '+' + pts, x: p.x, y: p.y - 60, a: 0, col: '#9fe38a' }); }
         else { g.score -= 500; g.civHits++; g.flash = .6; SFX.bad(); g.pops.push({ s: 'CIVVY! −500', x: p.x, y: p.y - 60, a: 0, col: '#ff6a5a' }); say('sm_tealady', 'That was the TEA LADY, Warne! The tea lady!'); }
         return;
       }
@@ -614,21 +637,22 @@ function gameKH(lvl) {
     if (g.reload > 0) { g.reload -= dt; if (g.reload <= 0) g.ammo = 8; }
     if (g.trans > 0) { g.trans -= dt; if (g.trans <= 0) { if (g.room >= rooms) { finish(); return; } makeRoom(); } return; }
     g.t += dt; g.rt += dt;
+    if (g.queue.length && g.rt >= g.nextAt) { if (spawnNext()) g.nextAt = g.rt + (0.35 + Math.random() * .55) / D * (Math.random() < .3 ? .3 : 1); }
     for (const t of g.tg) {
-      if (t.state === 'wait' && g.rt > t.at) t.state = 'up';
-      if (t.state === 'up') { t.up = Math.min(1, t.up + dt * 5); if (t.up >= 1) t.t += dt;
-        if (t.t > (t.kind === 'hostile' ? life : 2.8 / D)) { t.state = 'gone'; if (t.kind === 'hostile') { g.tags++; g.score -= 150; g.flash = .5; SFX.bad(); g.pops.push({ s: 'TAGGED! −150', x: t.x, y: t.y - t.s, a: 0, col: '#ff6a5a' }); } } }
+      if (t.state === 'up') { t.up = Math.min(1, t.up + dt * 6); if (t.up >= 1) t.t += dt;
+        if (t.t > (t.kind === 'hostile' ? life : 2.2 / D)) { t.state = 'gone'; if (t.kind === 'hostile') { g.tags++; g.score -= 150; g.flash = .5; SFX.bad(); g.pops.push({ s: 'TAGGED! −150', x: t.x, y: t.y - t.s, a: 0, col: '#ff6a5a' }); } } }
       if (t.state === 'hit' || t.state === 'gone') t.up = Math.max(0, t.up - dt * 4);
     }
-    if (g.tg.length && g.tg.every(t => (t.state === 'hit' || t.state === 'gone') && t.up <= 0)) {
-      const rs = Math.max(150, Math.round(600 - g.rt * 25)); g.score += rs; g.roomScores.push(rs); g.room++;
+    g.tg = g.tg.filter(t => t.state === 'up' || t.up > 0);
+    if (!g.queue.length && !g.tg.length && g.rt > .5) {
+      const rs = Math.max(150, Math.round(700 - g.rt * 30)); g.score += rs; g.roomScores.push(rs); g.room++;
       g.pops.push({ s: 'ROOM CLEAR +' + rs, x: W / 2, y: 470, a: 0, size: 56, col: '#ffe36a' }); SFX.good();
-      g.tg = []; g.trans = 1.3; if (g.room < rooms && Math.random() < .35) say('sm_move', "Move! Move! Don't stand there like a lemon!");
+      g.trans = 1.3; if (g.room < rooms && Math.random() < .35) say('sm_move', "Move! Move! Don't stand there like a lemon!");
     }
   };
   function finish() {
     g.done = true; const per = g.score / rooms;
-    let stars = starsFor(per, 950, 700, 380); if (g.civHits) stars = Math.min(stars, 1);
+    let stars = starsFor(per, 1150, 800, 400); if (g.civHits) stars = Math.min(stars, 1);
     g.result = { score: Math.max(0, g.score), stars, detail: rooms + ' rooms · ' + g.civHits + ' civvies hit · tagged ' + g.tags + '×' };
     if (stars >= 2) say('sm_gooddrills', "Good drills. Don't let it go to your head.");
   }
@@ -648,7 +672,6 @@ function gameKH(lvl) {
       x.translate(0, (1 - t.up) * t.s * 1.2); target(t.x, t.y, t.s, t.kind, t.look);
       if (t.state === 'hit') splat(t.x, t.y - t.s * .7, t.s * .13, t.kind === 'hostile' ? '#ff3d7f' : '#3dd0ff');
       x.restore();
-      if (t.kind === 'civvy' && t.state === 'up' && t.up > .8) { const w2 = 220; rr(t.x - w2 / 2, t.y - t.s * 1.28 - 30, w2, 56, 28, '#3fa34a'); txt('✋ CIVVY', t.x, t.y - t.s * 1.28 - 2, 30, '#fff', 'center'); }
     }
     if (g.flash > 0) { x.fillStyle = `rgba(200,20,20,${g.flash * .5})`; x.fillRect(0, 0, W, H); }
     if (g.trans > 0 && !g.done) { x.fillStyle = `rgba(0,0,0,${clamp(Math.min(g.trans, 1.3 - g.trans) * 3, 0, .85)})`; x.fillRect(0, 0, W, H); if (g.room < rooms) txt(g.room === 0 ? 'ROOM 1 · GO!' : 'NEXT ROOM →', W / 2, H / 2, 80, '#f3e7b6', 'center', '900', '#000', 10); }
@@ -657,10 +680,10 @@ function gameKH(lvl) {
     rr(40, H - 160, 560, 130, 30, 'rgba(18,22,14,.86)');
     for (let i = 0; i < 8; i++) rr(70 + i * 30, H - 128, 20, 66, 5, i < g.ammo ? '#e0b02a' : '#3b3a2c');
     button(g.reload > 0 ? '…' : '⟳ RELOAD', 340, H - 150, 240, 110, g.ammo === 0 ? (T % .6 < .3 ? '#c9561c' : '#8a3a12') : '#5a4a2a', () => { if (g.reload <= 0 && g.ammo < 8) { g.reload = .9; SFX.reload(); } }, null, 34);
-    rr(W - 600, H - 120, 560, 90, 26, 'rgba(150,30,30,.86)'); txt('Hit a civvy = −500 & a bollocking', W - 320, H - 75, 26, '#fff', 'center', '800');
+    rr(W - 800, H - 120, 760, 90, 26, 'rgba(150,30,30,.86)'); txt('Watch the hands: civvies carry bags, phones, brollies', W - 420, H - 75, 25, '#fff', 'center', '800');
     popText(g.pops, DT);
   };
-  g.title = 'KILLING HOUSE'; g.sub = 'Training rounds · ' + rooms + ' rooms'; g.shoutY = 150;
+  g.title = 'KILLING HOUSE'; g.sub = 'Armed or civvy? Look at the hands · ' + rooms + ' rooms'; g.shoutY = 150;
   return g;
 }
 
@@ -857,7 +880,9 @@ const VOICE_LIST = [
   ['dave_down', 'Get it down you, Gazza!', 'dave'], ['dave_round', 'Your round, mate.', 'dave'], ['civ_go', "Scuse me, can I 'ave a go?", 'civ'], ['civ_shopping', 'Oi! Mind me shopping!', 'civ'],
 ];
 const isSM = () => S.rank >= 5;
+function starRow(X, Y, n, sz) { for (let j = 0; j < 3; j++) txt('★', X + j * sz * 1.05, Y, sz, j < n ? '#ffd23a' : 'rgba(255,255,255,.18)'); }
 function titleScene() {
+  SHOUT = null;
   go({ home: true, t: 0,
     draw() {
       skyDawn(); barracks(560); flagpole(1780, 560, 330, '#a01d24'); square();
@@ -872,8 +897,9 @@ function titleScene() {
       button('▶  FALL IN!', 100, 530, 560, 150, '#3f6b2a', () => { if (!S.seen) { S.seen = true; save(); say('sm_horrible', "Warne! You 'orrible little man!"); } careerScene(); }, RANKS[S.rank] + ' Warne', 58);
       button('🎯 Range', 100, 710, 270, 130, '#7a5a2a', () => briefScene({ type: 'range', lvl: Math.min(3, 1 + Math.floor(S.rank / 2)), name: 'Range Day', free: true }), null, 40);
       button('🍺 Mess', 390, 710, 270, 130, '#6b2a2a', () => briefScene({ type: 'mess', lvl: Math.min(5, 1 + S.rank), name: 'Night in the Mess', free: true }), null, 40);
-      iconBtn('⚙️', 680, 710, 130, openSettings);
-      vign(.3); drawShout(760);
+      iconBtn('⚙️', 680, 710, 130, openSettings); iconBtn('🏆', 830, 710, 130, () => scoresScene('drill'));
+      txt('Player: ' + (S.name || 'Gaz'), 690, 690, 26, '#f3e7b6', 'left', '800', 'rgba(0,0,0,.6)', 5);
+      vign(.3);
     } });
 }
 let VIEW_RANK = 0;
@@ -947,6 +973,8 @@ function resultScene(st, r) {
     const rk = STAGES[st.idx].r, last = STAGES.map((s, i) => [s, i]).filter(([s]) => s.r === rk).pop()[1];
     if (rk === S.rank && (S.stars[last] || 0) > 0 && rankStars(rk) >= 6 && S.rank < 5) { S.rank++; promoted = true; }
   } else { const k = 'free_' + st.type; if (!S.best[k] || r.score > S.best[k]) { S.best[k] = r.score; newBest = true; } }
+  const lb = S.lb[st.type] = S.lb[st.type] || []; const entry = { n: S.name || 'Gaz', s: r.score, st: r.stars, d: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), lv: st.lvl };
+  lb.push(entry); lb.sort((a, b) => b.s - a.s); lb.splice(10); const place = lb.indexOf(entry) + 1;
   save();
   if (r.stars >= 3) { SFX.cheer(); say('sm_notbad', 'Not bad, Warne. Not good. But not bad.'); }
   else if (r.stars >= 1) { SFX.good(); say('gaz_sir', 'Sir, yes sir!', 'gaz'); }
@@ -958,8 +986,9 @@ function resultScene(st, r) {
       rr(150, 70, 1200, 760, 40, 'rgba(20,24,16,.94)', '#d9c27a', 6);
       txt(r.stars >= 3 ? 'OUTSTANDING!' : r.stars === 2 ? 'NOT BAD, WARNE' : r.stars === 1 ? 'PASSED. JUST.' : 'TRY AGAIN 💪', 750, 160, 66, r.stars ? '#ffd23a' : '#ff9a7a', 'center', '900', '#000', 8);
       for (let j = 0; j < 3; j++) { const sz = 150 * Math.min(1, Math.max(0, (T - SCENE.t0) * 3 - j * .6)); txt('★', 520 + j * 230, 330, sz, j < r.stars ? '#ffd23a' : 'rgba(255,255,255,.12)', 'center'); }
-      txt(r.score + ' points' + (newBest ? '  · NEW BEST!' : ''), 750, 470, 48, '#f3e7b6', 'center');
-      txt(r.detail, 750, 530, 30, '#b9ad86', 'center', '700');
+      txt((S.name || 'Gaz') + ': ' + r.score + ' points' + (newBest ? '  · NEW BEST!' : ''), 750, 470, 48, '#f3e7b6', 'center');
+      if (place) txt('🏆 #' + place + ' on the ' + TYPES[st.type].label + ' leaderboard', 750, 585, 32, '#ffd23a', 'center', '900');
+      txt(r.detail, 750, 528, 30, '#b9ad86', 'center', '700');
       button('↻ Again', 200, 640, 330, 140, '#5a4a2a', () => briefScene(st), null, 48);
       if (promoted) button('🎖️ PROMOTION!', 560, 630, 760, 160, '#b8860b', promoScene, null, 56);
       else if (nextIdx !== null && r.stars) button('▶ Next day', 560, 640, 400, 140, '#3f6b2a', () => briefScene(Object.assign({ idx: nextIdx }, STAGES[nextIdx])), null, 46);
@@ -985,6 +1014,40 @@ function promoScene() {
     } });
 }
 
+function scoresScene(tab) {
+  go({ home: false,
+    draw() {
+      x.fillStyle = lg(0, 0, 0, H, [[0, '#2a2f1e'], [1, '#14170e']]); x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 20; i++) camo(i * 100, 0, 100, 8, i);
+      iconBtn('◀', 20, 18, 110, titleScene);
+      txt('🏆 SCORES', 160, 74, 60, '#ffd23a', 'left', '900', '#000', 8);
+      const tabs = Object.keys(TYPES).concat(['career']);
+      tabs.forEach((k, i) => { const X = 40 + (i % 2) * 290, Y = 150 + Math.floor(i / 2) * 150, on = k === tab;
+        rr(X, Y, 270, 130, 28, on ? '#ffd23a' : 'rgba(255,255,255,.1)', on ? '#fff' : null, 4);
+        txt(k === 'career' ? '🎖️' : TYPES[k].icon, X + 50, Y + 66, 54, '#fff', 'center', '400'); txt(k === 'career' ? 'Career' : TYPES[k].label, X + 92, Y + 66, k === 'career' ? 30 : 26, on ? '#1d1b14' : '#f3e7b6');
+        BTNS.push({ X, Y, w: 270, h: 130, cb: () => scoresScene(k) }); });
+      rr(640, 140, 1320, 740, 34, 'rgba(10,12,8,.75)', '#d9c27a', 4);
+      if (tab === 'career') {
+        const total = S.stars.reduce((a, b) => a + (b || 0), 0);
+        rankBadge(740, 240, 110, S.rank); txt(RANKS[S.rank].toUpperCase() + ' WARNE', 820, 215, 44, '#f3e7b6'); txt('Career stars: ' + total + ' / 60', 822, 268, 30, '#ffd23a', 'left', '800');
+        STAGES.forEach((stg, i) => { const col = Math.floor(i / 10), row = i % 10, X = 690 + col * 640, Y = 330 + row * 52;
+          const open = stageOpen(i), stars = S.stars[i] || 0;
+          txt(RSHORT[stg.r] + ' · ' + stg.name, X, Y, 24, open ? '#f3e7b6' : '#6a6a5a', 'left', '800');
+          starRow(X + 410, Y, stars, 28); txt(S.best['s' + i] ? S.best['s' + i] : '–', X + 590, Y, 24, '#b9ad86', 'right', '700'); });
+      } else {
+        const lb = S.lb[tab] || [];
+        txt(TYPES[tab].label.toUpperCase() + ' · TOP 10', 690, 200, 40, '#f3e7b6');
+        txt('Name', 760, 262, 24, '#b9ad86', 'left', '700'); txt('Stars', 1310, 262, 24, '#b9ad86', 'left', '700'); txt('Score', 1700, 262, 24, '#b9ad86', 'right', '700'); txt('Date', 1910, 262, 24, '#b9ad86', 'right', '700');
+        if (!lb.length) txt('No scores yet. Get stuck in!', 1300, 520, 40, '#cfc6a0', 'center');
+        lb.forEach((e, i) => { const Y = 312 + i * 55; if (i % 2 === 0) rr(670, Y - 26, 1260, 52, 14, 'rgba(255,255,255,.05)');
+          txt(['🥇', '🥈', '🥉'][i] || (i + 1) + '.', 712, Y, i < 3 ? 34 : 28, '#f3e7b6', 'center', i < 3 ? '400' : '900');
+          txt(e.n, 760, Y, 30, i === 0 ? '#ffd23a' : '#f3e7b6'); starRow(1310, Y, e.st, 30);
+          txt(e.s, 1700, Y, 32, '#f3e7b6', 'right'); txt(e.d, 1910, Y, 24, '#b9ad86', 'right', '700'); });
+        button('🗑 Reset this board', 40, 760, 560, 110, '#7a2f2a', () => { if (confirm('Clear the ' + TYPES[tab].label + ' leaderboard?')) { S.lb[tab] = []; save(); } }, null, 34);
+      }
+    } });
+}
+
 /* ---------- settings (HTML panel) ---------- */
 const $ = id => document.getElementById(id);
 let cropImg = null, cropS = 1, cropX = 0, cropY = 0;
@@ -995,6 +1058,7 @@ function drawCrop() {
   else { g2.fillStyle = '#d9c27a'; g2.font = '900 26px Arial'; g2.textAlign = 'center'; g2.fillText('No photo yet', 120, 128); }
 }
 function syncSettings() {
+  $('pname').value = S.name || '';
   [...$('diffRow').children].forEach(b => b.classList.toggle('on', +b.dataset.d === S.diff));
   $('vOn').textContent = S.voice ? '🗣️ Voices on' : '🔇 Voices off'; $('vOn').classList.toggle('on', S.voice); $('vol').value = S.vol;
 }
@@ -1003,6 +1067,8 @@ function openSettings() {
   const vl = $('vlist'); if (!vl.childElementCount) VOICE_LIST.forEach(([k, t, w]) => { const b = document.createElement('button'); b.textContent = (GAME_VOICES[k] ? '▶ ' : '💬 ') + (WHO[w || 'sm'][0]) + ': ' + t; b.onclick = () => say(k, t, w || 'sm'); vl.appendChild(b); });
 }
 $('setX').onclick = () => { $('set').style.display = 'none'; };
+$('pname').oninput = e => { S.name = e.target.value.trim().slice(0, 12) || 'Gaz'; save(); };
+$('resetLb').onclick = () => { if (confirm('Clear every leaderboard?')) { S.lb = {}; save(); } };
 $('diffRow').onclick = e => { const d = e.target.dataset.d; if (d !== undefined) { S.diff = +d; save(); syncSettings(); } };
 $('vOn').onclick = () => { S.voice = !S.voice; save(); syncSettings(); };
 $('vol').oninput = e => { S.vol = +e.target.value; save(); if (MASTER) MASTER.gain.value = S.vol; };
