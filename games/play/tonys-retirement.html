@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1d2a1a">
+<title>Tony's Retirement Plan</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Arial Black",Impact,Arial,sans-serif}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none}
+#turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#1d2a1a;color:#f3e7b6;font:900 28px Arial,sans-serif;text-align:center;z-index:20}
+#turn b{font-size:90px;display:block}
+@media (orientation:portrait){#turn{display:flex}}
+#home{position:fixed;left:6px;top:6px;z-index:9;width:64px;height:64px;border-radius:18px;background:rgba(20,24,16,.85);border:3px solid #d9c27a;font-size:34px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#set{position:fixed;inset:0;z-index:15;display:none;background:rgba(10,12,8,.94);color:#f3e7b6;font:700 20px Arial,sans-serif;overflow:auto;touch-action:pan-y}
+#set .in{max-width:860px;margin:0 auto;padding:18px 18px 60px}
+#set h2{font:900 30px "Arial Black",Arial;margin:6px 0 12px;color:#d9c27a}
+#set h3{font:900 22px "Arial Black",Arial;margin:22px 0 8px}
+#set .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#set button,#set label.b{font:900 20px Arial,sans-serif;min-height:64px;min-width:64px;padding:0 18px;border-radius:18px;border:3px solid #d9c27a;background:#2b3121;color:#f3e7b6;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#set button.on{background:#3f6b2a;border-color:#9fd38a}
+#set .close{position:sticky;top:0;float:right;background:#7a1f2b}
+#set input[type=range]{width:260px;height:40px}
+#crop{width:240px;height:240px;border-radius:50%;border:4px solid #d9c27a;touch-action:none;background:#222}
+#vlist button{width:100%;justify-content:flex-start;text-align:left;margin:4px 0;font-size:17px;min-height:60px}
+#set .ti{font:900 24px Arial;min-height:60px;border-radius:16px;border:3px solid #d9c27a;background:#1d2116;color:#f3e7b6;padding:0 14px;width:240px}
+#set p{margin:6px 0;color:#cfc6a0;font-size:18px}
+</style></head><body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<a class="home" id="home" href="../index.html" title="Arcade">🏠</a>
+<div id="turn"><b>📱↻</b>Turn your phone sideways</div>
+<div id="set"><div class="in">
+  <button class="close" id="setX">✖ Done</button>
+  <h2>⚙️ Settings</h2>
+  <h3>The brothers still at work</h3>
+  <div class="row"><input id="bro1" maxlength="12" class="ti"> <input id="bro2" maxlength="12" class="ti"></div>
+  <h3>Player name (for the leaderboard)</h3>
+  <div class="row"><input id="pname" maxlength="12" style="font:900 24px Arial;min-height:60px;border-radius:16px;border:3px solid #d9c27a;background:#1d2116;color:#f3e7b6;padding:0 14px;width:300px"></div>
+  <p>Each person types their name before their go. Scores are saved on this phone.</p>
+  <h3>Difficulty</h3>
+  <div class="row" id="diffRow"><button data-d="0">Gentle</button><button data-d="1">Normal</button><button data-d="2">Tricky</button></div>
+  <h3>Faces</h3>
+  <div class="row" id="whoRow"><button data-w="tony">Tony</button><button data-w="rose">Rosemary</button><button data-w="bro1" id="wb1">Barry</button><button data-w="bro2" id="wb2">Colin</button></div>
+  <p>Pick who, choose a photo, drag it to fit the circle and zoom with the slider. Photos stay on this phone.</p>
+  <div class="row"><canvas id="crop" width="240" height="240"></canvas>
+    <div><label class="b">📷 Choose photo<input id="faceIn" type="file" accept="image/*" style="display:none"></label><br><br>
+    <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"><br><br>
+    <button id="faceSave">✔ Use this face</button> <button id="faceDel">🗑 Remove</button></div></div>
+  <h3>Sound</h3>
+  <div class="row"><button id="vOn">🗣️ Voices on</button> <span>Volume</span> <input id="vol" type="range" min="0" max="1" step="0.05"></div>
+  <h3>Hear the voices</h3>
+  <p>Tap a line to play it. If a line plays the wrong words, tell Claude which one.</p>
+  <div id="vlist"></div>
+  <h3>Start again</h3>
+  <div class="row"><button id="reset">↺ Start retirement again (wipes progress)</button> <button id="resetLb">🗑 Clear leaderboards</button></div>
+</div></div>
+<script>
+/* ===================== core: screen, input, sound, save ===================== */
+const W = 2000, H = 900;
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+let T = 0, sc = 1, DT = 0;
+function fit() {
+  const dpr = Math.min(3, devicePixelRatio || 1);
+  sc = Math.min(innerWidth / W, innerHeight / H);
+  cv.style.width = W * sc + 'px'; cv.style.height = H * sc + 'px';
+  cv.width = Math.round(W * sc * dpr); cv.height = Math.round(H * sc * dpr);
+  x.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
+}
+addEventListener('resize', fit); fit();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- save ---------- */
+const KEY = 'tonys-retirement-v1';
+const S = Object.assign({ stars: [], best: {}, lb: {}, name: 'Rosemary', rank: 0, diff: 1, voice: true, vol: 0.85, faces: {}, seen: false, pot: 25000, tools: 0, foxes: 0, cubs: 0, gift: false, bro1: 'Barry', bro2: 'Colin', deliveries: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const FACES = {};
+function loadFace() { for (const k of ['tony', 'rose', 'bro1', 'bro2']) { FACES[k] = null; if (S.faces[k]) { const i = new Image(); i.onload = () => FACES[k] = i; i.src = S.faces[k]; } } }
+loadFace();
+const DIFF = () => [0.72, 1, 1.32][S.diff];
+const BRO = () => (S.bro1 || 'Barry') + ' & ' + (S.bro2 || 'Colin');
+
+/* ---------- retirement career ---------- */
+const RANKS = ['Day One', 'Settling In', 'The Deck Project', 'Grand Plans', 'Silver Surfers', 'Retirement Legends'];
+const RSHORT = RANKS;
+const STAGES = [
+  { r: 0, type: 'smash', lvl: 1, name: 'Break It Up' }, { r: 0, type: 'photos', lvl: 1, name: 'The Loft Box' },
+  { r: 0, type: 'roast', lvl: 1, name: 'Sunday Roast' }, { r: 0, type: 'archery', lvl: 1, name: 'Club Night' },
+  { r: 1, type: 'tree', lvl: 1, name: 'Who Was Grandad?' }, { r: 1, type: 'deck', lvl: 1, name: 'Lay the Boards' },
+  { r: 1, type: 'smash', lvl: 2, name: 'The Old Path' }, { r: 1, type: 'photos', lvl: 2, name: 'Slides & Polaroids' },
+  { r: 2, type: 'deck', lvl: 2, name: 'Deck Day' }, { r: 2, type: 'archery', lvl: 2, name: 'Moving Targets' },
+  { r: 2, type: 'tree', lvl: 2, name: 'The Highwayman' }, { r: 2, type: 'roast', lvl: 2, name: 'Christmas Dinner' },
+  { r: 3, type: 'smash', lvl: 3, name: 'The Shed Base' }, { r: 3, type: 'photos', lvl: 3, name: '10,000 Photos' },
+  { r: 3, type: 'deck', lvl: 3, name: 'Steps & Rails' }, { r: 3, type: 'archery', lvl: 3, name: 'County Shoot' },
+  { r: 4, type: 'tree', lvl: 3, name: 'Royal Blood?' }, { r: 4, type: 'roast', lvl: 3, name: 'The Whole Family' },
+  { r: 4, type: 'deck', lvl: 3, name: 'The Big Reveal' }, { r: 4, type: 'archery', lvl: 3, name: 'Championship' },
+];
+const TYPES = {
+  smash: { label: 'Concrete Smash', who: 'rose', icon: '🔨', col: '#7a6a5a', how: 'Tap when the swing meter hits the green, right over a crack. Miss the gnome.' },
+  deck: { label: 'Deck Building', who: 'rose', icon: '🪵', col: '#8a5a2a', how: 'Each board slides across. Tap to drop it straight onto the frame.' },
+  roast: { label: 'Sunday Roast', who: 'rose', icon: '🍗', col: '#9a4a2a', how: 'Tap each dish when its bar is in the green. Burnt or raw costs you.' },
+  archery: { label: 'Archery', who: 'rose', icon: '🏹', col: '#2a6a4a', how: 'Drag anywhere to aim. Tap LOOSE to shoot. Allow for the wind.' },
+  photos: { label: 'Photo Sorting', who: 'tony', icon: '🖼️', col: '#2a4a7a', how: 'Drag each photo to its decade. Bin the blurry ones.' },
+  bonus: { label: 'Bonus Apples', who: 'rose', icon: '🍎', col: '#8a2a1e', how: 'Shoot the apples off the gnomes. Drag to aim, tap LOOSE. Hit Gerald and it costs you.' },
+  tree: { label: 'Family Tree', who: 'tony', icon: '🌳', col: '#3a6a2a', how: 'Read the clue, then tap the record that fits it. Watch the dates.' },
+};
+const rankStars = r => STAGES.reduce((t, s, i) => t + (s.r === r ? (S.stars[i] || 0) : 0), 0);
+const stageOpen = i => i === 0 || (S.stars[i - 1] || 0) > 0 && STAGES[i].r <= S.rank;
+const money = n => '£' + Math.round(n).toLocaleString('en-GB');
+
+/* ---------- sound ---------- */
+let AC = null, MASTER = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); MASTER = AC.createGain(); MASTER.connect(AC.destination); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume(); MASTER.gain.value = S.vol; return AC;
+}
+function tone(f, d, type, v, f2, delay) {
+  const a = ac(); if (!a) return; const t = a.currentTime + (delay || 0);
+  const o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v || .2, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(MASTER); o.start(t); o.stop(t + d + .02);
+}
+let NOISE = null;
+function noise(d, v, freq, type, delay, q) {
+  const a = ac(); if (!a) return; const t = a.currentTime + (delay || 0);
+  if (!NOISE) { NOISE = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const ch = NOISE.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(); s.buffer = NOISE; const f = a.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq || 1000; f.Q.value = q || 1;
+  const g = a.createGain(); g.gain.setValueAtTime(v || .3, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f); f.connect(g); g.connect(MASTER); s.start(t, Math.random()); s.stop(t + d + .05);
+}
+const SFX = {
+  click() { tone(520, .06, 'square', .08); },
+  shot() { noise(.18, .55, 1400, 'bandpass', 0, .7); noise(.35, .35, 180, 'lowpass'); tone(90, .2, 'sine', .4, 40); },
+  ting() { tone(1500, .25, 'triangle', .18); tone(2250, .2, 'sine', .08); },
+  thwack() { noise(.08, .5, 700, 'bandpass', 0, 1.5); tone(220, .1, 'triangle', .2, 120); },
+  twang() { tone(180, .25, 'sawtooth', .12, 90); noise(.15, .2, 3000, 'highpass'); },
+  crack() { noise(.35, .7, 500, 'lowpass'); noise(.2, .4, 2500, 'bandpass', .03); tone(60, .3, 'sine', .5, 30); },
+  sizzle() { noise(.4, .12, 5000, 'highpass'); },
+  ding() { tone(1800, .5, 'sine', .2); tone(2700, .4, 'sine', .08); },
+  van() { tone(110, .6, 'sawtooth', .06, 90); noise(.6, .08, 300, 'lowpass'); },
+  coin() { tone(988, .08, 'square', .1); tone(1319, .25, 'square', .1, null, .08); },
+  thunk() { noise(.1, .4, 400, 'lowpass'); tone(160, .12, 'square', .12, 80); },
+  splat() { noise(.12, .35, 900, 'bandpass', 0, 2); },
+  bad() { tone(150, .35, 'sawtooth', .18, 90); },
+  good() { tone(660, .1, 'square', .1); tone(990, .16, 'square', .1, null, .09); },
+  stamp() { noise(.06, .5, 300, 'lowpass'); tone(70, .12, 'sine', .4); },
+  gulp() { tone(320, .09, 'sine', .25, 140); },
+  whistle() { tone(2600, .5, 'sine', .12); tone(2700, .5, 'sine', .08); },
+  cheer() { noise(1.4, .22, 1200, 'bandpass', 0, .6); for (let i = 0; i < 14; i++) noise(.04, .3, 2500, 'highpass', .05 + Math.random() * 1.2); },
+  reload() { noise(.05, .3, 2000, 'highpass'); noise(.06, .35, 1200, 'bandpass', .12); },
+};
+
+/* ---------- voices (baked into the phone app only) ---------- */
+const GAME_VOICES = {};
+let VO = null, SHOUT = null;
+function say(key, text, who, polite) {
+  SHOUT = { text, who: who || 'tony', t: T, dur: Math.max(polite ? 1 : 2.4, text.length * .065) };
+  if (polite && VO && !VO.paused && !VO.ended) return;
+  if (S.voice && GAME_VOICES[key]) { try { if (VO) VO.pause(); VO = new Audio(GAME_VOICES[key]); VO.volume = S.vol; VO.play().catch(() => {}); } catch (e) {} }
+}
+const WHO = { tony: ['TONY', '#2f4a7a'], rose: ['ROSEMARY', '#7a2f5a'], cour: ['COURIER', '#c9a21a'], bro: ['THE BROTHERS', '#3f6b2a'], ref: ['JUDGE', '#2a5a4a'] };
+function drawShout(y) {
+  if (!SHOUT || T - SHOUT.t > SHOUT.dur) return;
+  const a = clamp((SHOUT.dur - (T - SHOUT.t)) / .3, 0, 1) * clamp((T - SHOUT.t) / .12, 0, 1);
+  x.save(); x.globalAlpha = a; x.font = '900 36px "Arial Black",Arial';
+  const w = Math.min(1180, x.measureText(SHOUT.text).width + 80), [nm, col] = WHO[SHOUT.who];
+  const Y = y === undefined ? 150 : y;
+  x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 16; rr(W / 2 - w / 2, Y, w, 96, 30, '#fffdf3'); x.shadowBlur = 0;
+  rr(W / 2 - w / 2 + 24, Y - 22, nm.length * 17 + 30, 40, 20, col); txt(nm, W / 2 - w / 2 + 39, Y - 2, 24, '#fff');
+  txt(SHOUT.text, W / 2, Y + 52, 36, '#1d1b14', 'center'); x.restore();
+}
+
+/* ---------- buttons and taps ---------- */
+let BTNS = [];
+function button(label, X, Y, w, h, col, cb, sub, fs) {
+  bigBtn(label, X, Y, w, h, col, sub, fs); BTNS.push({ X, Y, w, h, cb });
+}
+function iconBtn(icon, X, Y, s, cb) { rr(X, Y, s, s, s * .26, 'rgba(18,22,14,.88)', '#d9c27a', 4); txt(icon, X + s / 2, Y + s / 2 + 2, s * .46, '#f3e7b6', 'center'); BTNS.push({ X, Y, w: s, h: s, cb }); }
+function hitBtn(p) { for (let i = BTNS.length - 1; i >= 0; i--) { const b = BTNS[i]; if (p.x >= b.X && p.x <= b.X + b.w && p.y >= b.Y && p.y <= b.Y + b.h) { SFX.click(); b.cb(); return true; } } return false; }
+function pt(e) { const r = cv.getBoundingClientRect(); return { id: e.pointerId, x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc }; }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); ac(); try { cv.setPointerCapture(e.pointerId); } catch (er) {} const p = pt(e); if (hitBtn(p)) return; SCENE.down && SCENE.down(p); });
+cv.addEventListener('pointermove', e => { e.preventDefault(); SCENE.move && SCENE.move(pt(e)); });
+const upH = e => { e.preventDefault(); SCENE.up && SCENE.up(pt(e)); };
+cv.addEventListener('pointerup', upH); cv.addEventListener('pointercancel', upH);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- scenes ---------- */
+let SCENE = { draw() {} };
+function go(sc2) { SCENE = sc2; sc2.t0 = T; BTNS = []; const hb = document.getElementById('home'); if (hb) hb.style.display = sc2.home ? 'flex' : 'none'; }
+let LAST = 0;
+function loop(t) {
+  T = t / 1000; DT = Math.min(.05, T - (LAST || T)); LAST = T;
+  BTNS = []; x.clearRect(0, 0, W, H);
+  try { SCENE.update && SCENE.update(DT); SCENE.draw(); } catch (e) { console.error(e); }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- drawing helpers (from the mock-up) ---------- */
+/* ---------- helpers ---------- */
+function rr(X, Y, w, h, r, f, s, lw) { x.beginPath(); x.roundRect(X, Y, w, h, r); if (f) { x.fillStyle = f; x.fill(); } if (s) { x.strokeStyle = s; x.lineWidth = lw || 3; x.stroke(); } }
+function ell(X, Y, rx, ry, f, s, lw) { x.beginPath(); x.ellipse(X, Y, rx, ry, 0, 0, Math.PI * 2); if (f) { x.fillStyle = f; x.fill(); } if (s) { x.strokeStyle = s; x.lineWidth = lw || 3; x.stroke(); } }
+function poly(p, f, s, lw) { x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.closePath(); if (f) { x.fillStyle = f; x.fill(); } if (s) { x.strokeStyle = s; x.lineWidth = lw || 3; x.stroke(); } }
+function lg(x0, y0, x1, y1, st) { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
+function rg(X, Y, r0, r1, st) { const g = x.createRadialGradient(X, Y, r0, X, Y, r1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
+function txt(s, X, Y, size, col, align, font, stroke, sw) { x.font = (font || '900') + ' ' + size + 'px "Arial Black",Impact,Arial,sans-serif'; x.textAlign = align || 'left'; x.textBaseline = 'middle'; if (stroke) { x.lineJoin = 'round'; x.strokeStyle = stroke; x.lineWidth = sw || size / 6; x.strokeText(s, X, Y); } x.fillStyle = col; x.fillText(s, X, Y); }
+function line(x0, y0, x1, y1, c, w) { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.stroke(); }
+function rnd(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+const CAMO = [];
+function camoTile(k) {
+  if (CAMO[k]) return CAMO[k];
+  const c = document.createElement('canvas'); c.width = c.height = 220; const g = c.getContext('2d');
+  g.fillStyle = '#7a7a52'; g.fillRect(0, 0, 220, 220); const cols = ['#5d6b3f', '#9a8a5c', '#4a4532', '#b5a679'];
+  for (let i = 0; i < 90; i++) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const r = rnd(k * 50 + i); g.beginPath(); g.ellipse(rnd(k * 50 + i * 3.1) * 220 + dx * 220, rnd(k * 50 + i * 7.3) * 220 + dy * 220, 6 + r * 22, 3 + r * 10, rnd(k * 50 + i * 1.7) * 3, 0, Math.PI * 2); g.fillStyle = cols[i % 4]; g.fill(); }
+  return (CAMO[k] = x.createPattern(c, 'repeat'));
+}
+function camo(X, Y, w, h, seed, base) {
+  x.save(); x.translate(X - (seed * 37) % 220, Y - (seed * 53) % 220); x.fillStyle = camoTile(Math.abs(Math.round(seed)) % 4);
+  x.fillRect((seed * 37) % 220, (seed * 53) % 220, w, h); x.restore();
+}
+function bubble(s, X, Y, w, col, tailX, tailY, size) {
+  size = size || 34; x.font = '900 ' + size + 'px "Arial Black",Arial'; const lines = s.split('\n');
+  const h = lines.length * size * 1.15 + 30; const bw = w || Math.max(...lines.map(l => x.measureText(l).width)) + 50;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 14; x.shadowOffsetY = 5;
+  rr(X - bw / 2, Y - h / 2, bw, h, 26, col || '#fff');
+  x.restore();
+  if (tailX !== undefined) poly([X - 26, Y + h / 2 - 4, X + 26, Y + h / 2 - 4, tailX, tailY], col || '#fff');
+  lines.forEach((l, i) => txt(l, X, Y - h / 2 + 15 + size * .6 + i * size * 1.15, size, '#1d1b14', 'center'));
+}
+function vign(a) { x.fillStyle = rg(W / 2, H / 2, 300, 1150, [[0, 'rgba(0,0,0,0)'], [1, `rgba(0,0,0,${a || .55})`]]); x.fillRect(0, 0, W, H); }
+function chev(X, Y, n, s, col) { for (let i = 0; i < n; i++) { const yy = Y + i * s * .42; x.beginPath(); x.moveTo(X - s / 2, yy); x.lineTo(X, yy + s * .32); x.lineTo(X + s / 2, yy); x.strokeStyle = col || '#f1d77a'; x.lineWidth = s * .16; x.lineJoin = 'miter'; x.stroke(); } }
+/* ---------- people (front-facing, feet at Y, s = height) ---------- */
+function faceIn(key, hx, hy, rx, ry) {
+  const img = FACES[key]; if (!img) return false;
+  x.save(); x.beginPath(); x.ellipse(hx, hy, rx, ry, 0, 0, Math.PI * 2); x.clip(); x.drawImage(img, hx - rx * 1.05, hy - ry * .98, rx * 2.1, ry * 2.1); x.restore();
+  ell(hx, hy, rx, ry, null, 'rgba(0,0,0,.25)', 3); return true;
+}
+function person(X, Y, s, o) {
+  o = o || {}; const k = s / 400; x.save(); x.translate(X, Y); x.scale(k, k); if (o.sway) x.rotate(o.sway);
+  const skin = o.skin || '#f0c19c', top = o.top || '#5a7a9a', legs = o.legs || '#3a3f4a';
+  ell(0, 4, 90, 15, 'rgba(0,0,0,.25)');
+  const step = o.walk ? Math.sin(T * 8) * 16 : 0;
+  rr(-48, -175 - Math.max(0, step), 42, 170, 14, legs); rr(6, -175 + Math.min(0, step), 42, 170, 14, legs);
+  rr(-56, -22 - Math.max(0, step), 54, 26, 10, o.shoes || '#2a2420'); rr(2, -22 + Math.min(0, step), 54, 26, 10, o.shoes || '#2a2420');
+  rr(-74, -338, 148, 180, 42, top);
+  if (o.cardigan) { rr(-74, -338, 148, 180, 42, null, 'rgba(0,0,0,.25)', 3); line(0, -330, 0, -164, 'rgba(0,0,0,.3)', 4); for (let i = 0; i < 4; i++) ell(8, -300 + i * 36, 5, 5, '#d9c9a0'); rr(-30, -340, 60, 30, 12, '#e9e2d0'); }
+  if (o.apron) { rr(-56, -290, 112, 220, 16, o.apron); rr(-30, -330, 60, 50, 10, o.apron); }
+  if (o.fleece) { rr(-74, -338, 148, 40, 20, 'rgba(255,255,255,.12)'); rr(-12, -338, 24, 60, 6, 'rgba(0,0,0,.2)'); }
+  const arm = (side) => { const up = side < 0 ? (o.armL || 0) : (o.armR || 0); x.save(); x.translate(side * 76, -322); x.rotate(side * (0.14 + up));
+    rr(-22, 0, 44, 150, 20, top); ell(0, 160, 22, 21, o.gloves || skin); x.restore(); };
+  arm(-1); arm(1);
+  rr(-20, -360, 40, 30, 10, skin);
+  const hx = 0, hy = -422;
+  if (o.hairBack) { x.beginPath(); x.ellipse(hx, hy - 4, 66, 74, 0, 0, Math.PI * 2); x.fillStyle = o.hairBack; x.fill(); rr(-66, hy - 10, 132, 70, 30, o.hairBack); }
+  ell(hx, hy, 58, 64, skin); ell(hx - 57, hy + 4, 11, 16, skin); ell(hx + 57, hy + 4, 11, 16, skin);
+  const photo = o.face && faceIn(o.face, hx, hy + 2, 56, 64);
+  if (!photo) {
+    if (o.red) ell(hx, hy + 18, 46, 32, 'rgba(220,60,40,' + o.red + ')');
+    ell(hx - 20, hy, 7, o.blink ? 1.5 : 8, '#20170f'); ell(hx + 20, hy, 7, o.blink ? 1.5 : 8, '#20170f');
+    line(hx - 32, hy - 22 + (o.cross ? 6 : 0), hx - 10, hy - 26, '#5a4a3a', 6); line(hx + 32, hy - 22 + (o.cross ? 6 : 0), hx + 10, hy - 26, '#5a4a3a', 6);
+    poly([hx, hy + 2, hx - 7, hy + 24, hx + 7, hy + 24], 'rgba(150,80,50,.3)');
+    if (o.shout) { const m = 14 + Math.abs(Math.sin(T * 9)) * 8; ell(hx, hy + 44, 18, m, '#5a1410'); }
+    else if (o.smug) { x.beginPath(); x.moveTo(hx - 18, hy + 40); x.quadraticCurveTo(hx + 4, hy + 50, hx + 22, hy + 34); x.strokeStyle = '#6a3424'; x.lineWidth = 6; x.stroke(); }
+    else if (o.frown) { x.beginPath(); x.arc(hx, hy + 56, 18, Math.PI + .3, -.3); x.strokeStyle = '#6a3424'; x.lineWidth = 6; x.stroke(); }
+    else { x.beginPath(); x.arc(hx, hy + 32, 20, .2, Math.PI - .2); x.strokeStyle = '#6a3424'; x.lineWidth = 6; x.stroke(); }
+    if (o.wrinkles) { line(hx - 40, hy + 10, hx - 34, hy + 16, 'rgba(120,70,50,.3)', 3); line(hx + 40, hy + 10, hx + 34, hy + 16, 'rgba(120,70,50,.3)', 3); }
+  }
+  if (o.glasses) { x.save(); x.globalAlpha = photo ? .85 : 1; ell(hx - 21, hy, 17, 14, 'rgba(200,230,255,.18)', '#2a2a2a', 4); ell(hx + 21, hy, 17, 14, 'rgba(200,230,255,.18)', '#2a2a2a', 4); line(hx - 4, hy, hx + 4, hy, '#2a2a2a', 4); x.restore(); }
+  if (!photo) {
+    if (o.bald) { x.beginPath(); x.ellipse(hx - 46, hy - 16, 14, 26, .2, 0, Math.PI * 2); x.ellipse(hx + 46, hy - 16, 14, 26, -.2, 0, Math.PI * 2); x.fillStyle = o.hair || '#c8c8c8'; x.fill(); ell(hx - 14, hy - 44, 18, 9, 'rgba(255,255,255,.35)'); }
+    else if (o.hair) { x.beginPath(); x.ellipse(hx, hy - 30, 62, 42, 0, Math.PI, 0); x.fillStyle = o.hair; x.fill(); if (o.bob) { rr(-64, hy - 36, 26, 74, 12, o.hair); rr(38, hy - 36, 26, 74, 12, o.hair); } }
+  }
+  if (o.hat) { ell(hx, hy - 44, 74, 16, o.hat); rr(hx - 46, hy - 92, 92, 52, 18, o.hat); }
+  x.restore();
+}
+const TONY = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'tony', bald: true, hair: '#cfcfcf', glasses: true, cardigan: true, top: '#7a8a6a', legs: '#5a5040', wrinkles: true }, o));
+const ROSE = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'rose', hair: '#d9d4cc', bob: true, top: '#3f6b8a', fleece: true, legs: '#2f3a4a', gloves: '#c9a33a', shoes: '#4a3a2a' }, o));
+const BROTHER = (X, Y, s, n, o) => person(X, Y, s, Object.assign({ face: n === 1 ? 'bro1' : 'bro2', hair: n === 1 ? '#6a6a6a' : '#5a4632', top: '#2a3a5a', legs: '#2a2a30', cardigan: false, frown: true, shoes: '#111' }, o));
+
+/* ---------- foxes ---------- */
+function fox(X, Y, s, o) {
+  o = o || {}; const k = s / 100; x.save(); x.translate(X, Y); x.scale(o.flip ? -k : k, k);
+  const hop = o.hop ? -Math.abs(Math.sin(T * 8)) * 10 : 0; x.translate(0, hop);
+  ell(0, 2, 46, 7, 'rgba(0,0,0,.25)');
+  x.beginPath(); x.moveTo(-40, -30); x.quadraticCurveTo(-95, -40 + Math.sin(T * 3) * 6, -88, -8); x.quadraticCurveTo(-70, 2, -38, -14); x.fillStyle = '#d86a24'; x.fill();
+  ell(-84, -14, 10, 9, '#f4efe6');
+  ell(0, -28, 44, 22, '#d86a24'); ell(4, -18, 26, 10, '#f4efe6');
+  rr(-30, -14, 9, 16, 4, '#3a2418'); rr(22, -14, 9, 16, 4, '#3a2418'); rr(-14, -12, 9, 14, 4, '#3a2418'); rr(10, -12, 9, 14, 4, '#3a2418');
+  poly([30, -40, 70, -38, 54, -16], '#d86a24'); ell(46, -46, 22, 18, '#d86a24'); poly([60, -40, 84, -32, 62, -28], '#f4efe6'); ell(84, -32, 4, 4, '#222');
+  poly([34, -58, 40, -82, 50, -60], '#d86a24'); poly([50, -58, 58, -80, 64, -56], '#d86a24'); poly([38, -62, 41, -74, 46, -62], '#3a2418');
+  ell(52, -50, 4, o.blink ? 1 : 4, '#1a1a1a');
+  x.restore();
+}
+
+/* ---------- props ---------- */
+function devoltBox(X, Y, w, h, label) {
+  rr(X, Y, w, h, 6, '#f2c418', '#1a1a1a', 4); rr(X, Y + h * .62, w, h * .38, 0, '#1a1a1a');
+  txt('DeVOLT', X + w / 2, Y + h * .3, Math.min(w * .22, h * .26), '#1a1a1a', 'center'); if (label) txt(label, X + w / 2, Y + h * .81, Math.min(w * .1, h * .15), '#f2c418', 'center', '800');
+}
+function sledge(X, Y, s, rot) { x.save(); x.translate(X, Y); x.rotate(rot || 0); x.scale(s, s); rr(-8, -10, 16, 200, 6, '#b8874a', '#6a4a22', 2); rr(-46, -40, 92, 44, 8, '#4a4e56', '#22252a', 3); rr(-46, -40, 92, 10, 4, 'rgba(255,255,255,.2)'); x.restore(); }
+function gnome(X, Y, s) { x.save(); x.translate(X, Y); x.scale(s, s); ell(0, 0, 30, 8, 'rgba(0,0,0,.25)'); rr(-24, -60, 48, 60, 14, '#3a6ac2'); ell(0, -74, 22, 20, '#f0c19c'); poly([-26, -80, 26, -80, 0, -140], '#d22a2a'); poly([-18, -70, 18, -70, 0, -36], '#f4f4f4'); x.restore(); }
+function sky(dusk) { x.fillStyle = lg(0, 0, 0, 600, dusk ? [[0, '#2c3a66'], [.6, '#d98a6a'], [1, '#f2c08a']] : [[0, '#6fa8dc'], [1, '#cfe6f2']]); x.fillRect(0, 0, W, 600); }
+function garden(dusk, deck) {
+  sky(dusk);
+  for (let i = 0; i < 5; i++) ell((i * 480 + T * 12) % (W + 500) - 250, 90 + rnd(i) * 110, 170, 40, dusk ? 'rgba(255,200,170,.25)' : 'rgba(255,255,255,.7)');
+  // house back wall + patio doors on the left
+  rr(-20, 80, 520, 540, 0, '#b86a4a'); for (let r = 0; r < 18; r++) for (let c = 0; c < 9; c++) rr(-20 + c * 60 + (r % 2) * 30, 84 + r * 30, 56, 26, 2, 'rgba(0,0,0,.08)');
+  rr(90, 300, 300, 320, 6, '#2a3440', '#f4f4f4', 10); line(240, 300, 240, 620, '#f4f4f4', 8);
+  // fence and shed
+  for (let i = 0; i < 14; i++) rr(500 + i * 110, 330, 104, 290, 3, i % 2 ? '#7a5a3a' : '#86643f');
+  rr(1600, 260, 340, 360, 6, '#5a7a4a'); poly([1580, 260, 1770, 170, 1960, 260], '#3a3a3a'); rr(1700, 400, 110, 220, 4, '#4a6a3a');
+  // trees over the fence
+  ell(820, 280, 160, 120, '#4f8a3a'); ell(1180, 260, 190, 140, '#5a9a42'); ell(1440, 300, 120, 100, '#4a7f35');
+  // lawn
+  x.fillStyle = lg(0, 600, 0, H, [[0, '#6aa84f'], [1, '#4f8a3a']]); x.fillRect(0, 600, W, H - 600);
+  for (let i = 0; i < 140; i++) line(rnd(i) * W, 610 + rnd(i + 3) * 290, rnd(i) * W + 4, 600 + rnd(i + 3) * 290, 'rgba(40,90,30,.35)', 3);
+  if (deck) { poly([0, 640, 900, 640, 1000, 760, 0, 760], '#b07a46'); for (let i = 0; i < 9; i++) line(0, 652 + i * 13, 900 + i * 11, 652 + i * 13, 'rgba(90,50,20,.35)', 3); rr(0, 760, 1000, 24, 4, '#8a5a2a'); }
+  if (dusk) { x.fillStyle = 'rgba(40,30,70,.25)'; x.fillRect(0, 0, W, H); }
+}
+
+/* ===================== shared game bits ===================== */
+function later(g, s, fn) { (g.timers = g.timers || []).push({ t: s, fn }); }
+function bigBtn(label, X, Y, w, h, col, sub, fs) { x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 18; x.shadowOffsetY = 8; rr(X, Y, w, h, Math.min(h / 2.6, 50), col); x.restore(); rr(X + 6, Y + 6, w - 12, h * .42, Math.min(h / 3, 40), 'rgba(255,255,255,.16)'); txt(label, X + w / 2, Y + h / 2 + (sub ? -h * .1 : 0), fs || h * .34, '#fff', 'center', '900', 'rgba(0,0,0,.35)', 6); if (sub) txt(sub, X + w / 2, Y + h * .74, Math.max(22, h * .17), 'rgba(255,255,255,.88)', 'center', '700'); }
+function rankBadge(X, Y, s, r) { ell(X, Y, s / 2, s / 2, '#c9a23a', '#6a4a10', 4); ell(X, Y, s * .38, s * .38, '#e8c860'); txt(String(r + 1), X, Y + 2, s * .44, '#6a4a10', 'center'); }
+function hud(title, sub, pauseCb) {
+  rr(20, 18, 110, 110, 29, 'rgba(18,22,14,.88)', '#d9c27a', 4); rr(52, 46, 16, 54, 4, '#f3e7b6'); rr(82, 46, 16, 54, 4, '#f3e7b6'); BTNS.push({ X: 20, Y: 18, w: 110, h: 110, cb: pauseCb });
+  rr(150, 22, Math.max(420, title.length * 26 + 70), 100, 26, 'rgba(20,24,16,.84)');
+  txt(title, 180, 56, 38, '#f3e7b6'); txt(sub, 182, 98, 25, '#b9ad86', 'left', '700');
+  rr(W - 330, 22, 310, 100, 26, 'rgba(20,24,16,.84)'); txt('🏦 ' + money(S.pot), W - 300, 72, 32, '#f3e7b6');
+}
+function popText(list, dt) {
+  for (const p of list) p.a += dt;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].a > 1.1) list.splice(i, 1);
+  for (const p of list) { x.globalAlpha = clamp(1.4 - p.a, 0, 1); txt(p.s, p.x, p.y - p.a * 80, p.size || 46, p.col || '#fff', 'center', '900', 'rgba(0,0,0,.7)', 8); x.globalAlpha = 1; }
+}
+function starsFor(v, a, b, c) { return v >= a ? 3 : v >= b ? 2 : v >= c ? 1 : 0; }
+function meter(X, Y, w, h, pos, g0, g1, y0, y1) { // horizontal timing meter, pos 0..1
+  rr(X, Y, w, h, h / 2, '#5a2a22', '#111', 4); rr(X + w * y0, Y + 4, w * (y1 - y0), h - 8, 10, '#d9a21a'); rr(X + w * g0, Y + 4, w * (g1 - g0), h - 8, 10, '#3fbf4a');
+  const nx = X + w * pos; poly([nx - 16, Y - 22, nx + 16, Y - 22, nx, Y + 6], '#fff', '#111', 3); line(nx, Y, nx, Y + h, '#fff', 6);
+}
+
+/* ===================== 1. CONCRETE SMASH ===================== */
+function gameSmash(lvl) {
+  const D = DIFF(), cols = [3, 4, 5][lvl - 1], rows = 2, ox = 560, oy = 600, cw = 1300 / cols, ch = 130;
+  const chunks = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) chunks.push({ c, r, hp: lvl === 1 ? 2 : 3, max: lvl === 1 ? 2 : 3, seed: Math.random() * 99, gone: 0 });
+  const gn = lvl > 1 ? chunks[Math.floor(Math.random() * chunks.length)] : null; if (gn) gn.gnome = true;
+  const limit = [32, 34, 36][lvl - 1] / D, speed = [1.1, 1.45, 1.8][lvl - 1] * D, gw = [.16, .11, .08][lvl - 1] / Math.sqrt(D);
+  const g = { t: 0, left: limit, pos: 0, dir: 1, gc: .5, pops: [], swing: null, broken: 0, gnomeHits: 0, shake: 0, done: false };
+  const total = chunks.filter(c => !c.gnome).length;
+  say('rose_stand', 'Stand back, Tony.', 'rose');
+  const cx = k => ox + k.c * cw + cw / 2, cy = k => oy + k.r * ch + ch / 2 + (k.r ? 30 : 0);
+  function end(ok) { g.done = true; const tl = Math.max(0, g.left); g.result = { score: g.broken * 120 + Math.round(tl * 12) - g.gnomeHits * 200, stars: g.broken === total ? (tl > limit * .3 && !g.gnomeHits ? 3 : 2) : g.broken >= total * .6 ? 1 : 0, detail: g.broken + '/' + total + ' slabs broken' + (g.gnomeHits ? ' · gnome hit ' + g.gnomeHits + '×' : '') }; }
+  g.down = p => {
+    if (g.done || g.swing) return;
+    const k = chunks.find(q => q.hp > 0 && Math.abs(p.x - cx(q)) < cw / 2 && Math.abs(p.y - cy(q)) < ch / 2 + 20); if (!k) return;
+    const d = Math.abs(g.pos - g.gc), dmg = d < gw / 2 ? 2 : d < gw * 1.5 ? 1 : 0;
+    g.swing = { k, t: 0, dmg };
+  };
+  function land(sw) {
+    const k = sw.k; g.shake = .25;
+    if (k.gnome) { g.gnomeHits++; SFX.bad(); k.gnome = false; k.hp = 0; g.left -= 4; g.pops.push({ s: 'THE GNOME! −4s', x: cx(k), y: cy(k) - 80, a: 0, col: '#ff7a6a' }); say('tony_gnome', 'Not Gerald!', 'tony'); return; }
+    if (!sw.dmg) { SFX.thwack(); g.pops.push({ s: 'BOUNCED!', x: cx(k), y: cy(k) - 80, a: 0, col: '#ffcf6a' }); return; }
+    k.hp = Math.max(0, k.hp - sw.dmg); SFX.crack();
+    g.pops.push({ s: sw.dmg === 2 ? 'SMASH!' : 'crack', x: cx(k), y: cy(k) - 80, a: 0, col: sw.dmg === 2 ? '#9fe38a' : '#fff', size: sw.dmg === 2 ? 56 : 40 });
+    if (k.hp === 0) { g.broken++; if (g.broken === total) later(g, 0.6, () => end(true)); }
+    g.gc = gw + Math.random() * (1 - gw * 2);
+  }
+  g.update = dt => {
+    if (g.done) return; g.t += dt; g.left -= dt; g.shake = Math.max(0, g.shake - dt);
+    g.pos += g.dir * speed * dt; if (g.pos > 1) { g.pos = 1; g.dir = -1; } if (g.pos < 0) { g.pos = 0; g.dir = 1; }
+    if (g.swing) { g.swing.t += dt; if (g.swing.t > .28 && !g.swing.landed) { g.swing.landed = true; land(g.swing); } if (g.swing.t > .45) g.swing = null; }
+    for (const k of chunks) if (k.hp === 0) k.gone = Math.min(1, k.gone + dt * 2);
+    if (g.left <= 0) end(false);
+  };
+  g.draw = () => {
+    x.save(); if (g.shake) x.translate(Math.sin(T * 90) * 10 * g.shake * 4, 0);
+    garden(false, false);
+    rr(ox - 30, oy - 30, 1360, 330, 10, '#7a6a5a');
+    for (const k of chunks) {
+      const X = ox + k.c * cw, Y = oy + k.r * ch + (k.r ? 30 : 0);
+      if (k.hp > 0) { rr(X + 6, Y + 6, cw - 12, ch - 12, 6, '#a8a49c', '#6a665e', 3); for (let i = 0; i < (k.max - k.hp) * 3 + 1; i++) { const a = rnd(k.seed + i) * 6.28, l = 30 + rnd(k.seed + i + 9) * 70; line(X + cw / 2, Y + ch / 2, X + cw / 2 + Math.cos(a) * l, Y + ch / 2 + Math.sin(a) * l * .5, '#4a4640', 4); } }
+      else { for (let i = 0; i < 6; i++) rr(X + 20 + rnd(k.seed + i) * (cw - 70), Y + 20 + rnd(k.seed + i + 3) * (ch - 50), 40, 26, 6, '#8a867e'); }
+      if (k.gnome) gnome(X + cw / 2, Y + ch - 14, 1.1);
+    }
+    ROSE(300, 880, 430, { armL: -1.4, armR: -1.4, shout: !!g.swing });
+    const sw = g.swing; if (sw) { const k = sw.k, f = Math.min(1, sw.t / .28); sledge(cx(k), cy(k) - 20, 1.3, -2.4 + f * 2.4); }
+    else sledge(330, 560, 1, -.5);
+    x.restore();
+    meter(560, 170, 880, 70, g.pos, g.gc - gw / 2, g.gc + gw / 2, g.gc - gw * 1.5, g.gc + gw * 1.5);
+    txt('SWING', 470, 205, 32, '#fff', 'right', '900', '#000', 6);
+    rr(W - 400, 150, 380, 130, 26, 'rgba(18,22,14,.84)'); txt('⏱ ' + Math.max(0, g.left).toFixed(1), W - 370, 196, 42, g.left < 6 ? '#ff7a6a' : '#f3e7b6'); txt(g.broken + '/' + total + ' slabs', W - 370, 250, 30, '#b9ad86');
+    popText(g.pops, DT);
+  };
+  g.title = 'CONCRETE SMASH'; g.sub = 'Clearing the ground for the deck'; g.shoutY = 300; g.outdoor = true;
+  return g;
+}
+
+/* ===================== 2. DECK BUILDING ===================== */
+function gameDeck(lvl) {
+  const D = DIFF(), n = [10, 13, 16][lvl - 1], fx = 620, fw = 900, by = 800, bh = 44;
+  const g = { boards: [], cur: null, i: 0, pops: [], total: 0, done: false, wait: .8, t: 0, wind: 0 };
+  function nextBoard() { const sp = ([520, 700, 880][lvl - 1] + g.i * [12, 18, 24][lvl - 1]) * D; g.cur = { x: Math.random() < .5 ? 0 : W - fw, dir: 1, sp, y: by - g.i * (bh + 6) }; if (g.cur.x > 0) g.cur.dir = -1; }
+  say('tony_spreadsheet', "I've done a spreadsheet for this.", 'tony');
+  g.down = () => {
+    if (!g.cur || g.done) return;
+    const off = Math.abs(g.cur.x - fx), q = Math.max(0, 100 - off * 1.1); g.total += q;
+    g.boards.push({ x: g.cur.x, y: g.cur.y, q }); SFX.thwack(); later(g, 0.12, () => SFX.thwack());
+    g.pops.push({ s: q > 92 ? 'PERFECT' : q > 70 ? 'GOOD' : q > 40 ? 'WONKY' : 'TONY!', x: g.cur.x + fw / 2, y: g.cur.y - 50, a: 0, col: q > 92 ? '#9fe38a' : q > 70 ? '#fff' : '#ff8a6a' });
+    if (q < 40) say('rose_tony', "That's going in the skip.", 'rose');
+    else if (lvl > 1 && Math.random() < .2) say('tony_left', 'Bit to the left, love.', 'tony');
+    g.cur = null; g.i++; g.wait = .45;
+    if (g.i >= n) { g.done = true; const avg = g.total / n; g.result = { score: Math.round(g.total * 10), stars: starsFor(avg, 86, 72, 52), detail: Math.round(avg) + '% straight on average' }; }
+  };
+  g.update = dt => {
+    g.t += dt; if (g.done) return;
+    if (!g.cur) { g.wait -= dt; if (g.wait <= 0) nextBoard(); return; }
+    const c = g.cur; c.x += c.dir * c.sp * dt * (lvl === 3 ? 1 + Math.sin(g.t * 2.3) * .35 : 1);
+    if (c.x > W - fw) { c.x = W - fw; c.dir = -1; } if (c.x < 0) { c.x = 0; c.dir = 1; }
+  };
+  function board(X, Y, q) { rr(X, Y, fw, bh, 6, '#c89058', '#7a4a22', 3); for (let i = 0; i < 3; i++) line(X + 20, Y + 12 + i * 10, X + fw - 20, Y + 12 + i * 10, 'rgba(120,70,30,.3)', 2); ell(X + 30, Y + bh / 2, 5, 5, '#555'); ell(X + fw - 30, Y + bh / 2, 5, 5, '#555'); ell(X + fw / 2, Y + bh / 2, 5, 5, '#555'); if (q !== undefined && q < 70) rr(X, Y, fw, bh, 6, 'rgba(200,40,20,' + (.4 - q / 200) + ')'); }
+  g.draw = () => {
+    garden(lvl === 3, false);
+    rr(fx - 20, by - n * (bh + 6) - 10, fw + 40, n * (bh + 6) + 80, 8, 'rgba(60,40,20,.35)');
+    for (let i = 0; i < 6; i++) rr(fx + i * (fw / 5) - 10, by - n * (bh + 6), 20, n * (bh + 6) + 60, 4, '#7a5a30');
+    for (let i = 0; i < n; i++) rr(fx, by - i * (bh + 6), fw, bh, 6, null, 'rgba(255,255,255,.25)', 2);
+    for (const b of g.boards) board(b.x, b.y, b.q);
+    if (g.cur) { board(g.cur.x, g.cur.y - 70, undefined); line(fx, g.cur.y - 80, fx, g.cur.y + 50, 'rgba(255,255,255,.6)', 4); line(fx + fw, g.cur.y - 80, fx + fw, g.cur.y + 50, 'rgba(255,255,255,.6)', 4); }
+    ROSE(300, 890, 380, { armR: -.6 }); TONY(1820, 890, 360, { smug: true, armL: -.9 });
+    rr(W - 400, 150, 380, 130, 26, 'rgba(18,22,14,.84)'); txt('BOARDS', W - 370, 190, 26, '#b9ad86'); txt(Math.min(g.i + 1, n) + ' / ' + n, W - 370, 240, 44, '#f3e7b6');
+    if (!g.done && g.cur) txt('TAP anywhere to drop the board', W / 2, 150, 34, '#fff', 'center', '900', 'rgba(0,0,0,.7)', 7);
+    popText(g.pops, DT);
+  };
+  g.title = 'DECK BUILDING'; g.sub = 'Line each board up with the frame'; g.shoutY = 860; g.outdoor = true;
+  return g;
+}
+
+/* ===================== 3. SUNDAY ROAST ===================== */
+const DISHES = [['🍗', 'Chicken'], ['🥔', 'Roasties'], ['🥕', 'Carrots'], ['🥦', 'Broccoli'], ['🧆', 'Stuffing'], ['🥧', 'Yorkshires'], ['🫖', 'Gravy'], ['🌽', 'Sweetcorn']];
+function gameRoast(lvl) {
+  const D = DIFF(), n = [10, 14, 18][lvl - 1], slots = [3, 4, 4][lvl - 1];
+  const g = { slot: Array(slots).fill(null), made: 0, served: 0, pts: 0, pops: [], done: false, t: 0, next: .6, tonyT: 6 + Math.random() * 4, burnt: 0 };
+  say('tony_dinner', "When's dinner, love?", 'tony');
+  function add(i) { const d = pick(DISHES); g.slot[i] = { e: d[0], n: d[1], p: 0, rate: (0.1 + Math.random() * .08 + lvl * .025) * D, boost: 0 }; g.made++; }
+  function serve(i) {
+    const s = g.slot[i]; if (!s) return; let pts, lab, col;
+    if (s.p >= .72 && s.p <= .86) { pts = 100; lab = 'PERFECT'; col = '#9fe38a'; SFX.ding(); }
+    else if (s.p >= .62 && s.p <= .96) { pts = 50; lab = s.p < .72 ? 'BIT UNDERDONE' : 'BIT CRISPY'; col = '#fff'; SFX.good(); }
+    else { pts = -40; lab = s.p < .62 ? 'RAW!' : 'BURNT!'; col = '#ff6a5a'; SFX.bad(); }
+    g.pts += pts; g.served++; g.pops.push({ s: lab, x: 380 + i * (1240 / slots) + 1240 / slots / 2, y: 330, a: 0, col }); g.slot[i] = null;
+  }
+  g.down = p => { if (g.done) return; for (let i = 0; i < slots; i++) { const X = 380 + i * (1240 / slots); if (p.x > X && p.x < X + 1240 / slots && p.y > 300 && p.y < 820) return serve(i); } };
+  g.update = dt => {
+    if (g.done) return; g.t += dt;
+    g.next -= dt; const free = g.slot.map((s, i) => s ? -1 : i).filter(i => i >= 0);
+    if (g.next <= 0 && free.length && g.made < n) { add(pick(free)); g.next = (1.2 + Math.random() * 1.4) / D; }
+    for (let i = 0; i < slots; i++) { const s = g.slot[i]; if (!s) continue; s.p += (s.rate + (s.boost > 0 ? .25 : 0)) * dt; s.boost -= dt;
+      if (s.p > 1.12) { g.pts -= 60; g.burnt++; g.served++; SFX.bad(); g.pops.push({ s: 'CHARCOAL! −60', x: 380 + i * (1240 / slots) + 1240 / slots / 2, y: 330, a: 0, col: '#ff6a5a' }); g.slot[i] = null; if (g.burnt === 1) say('rose_burnt', 'Who turned the oven up?!', 'rose'); } }
+    if (lvl > 1) { g.tonyT -= dt; if (g.tonyT <= 0) { const live = g.slot.map((s, i) => s ? i : -1).filter(i => i >= 0); if (live.length) { const s = g.slot[pick(live)]; s.boost = 2.2; say('tony_help', "I've turned it up for you, love.", 'tony'); } g.tonyT = (7 + Math.random() * 5) / D; } }
+    if (g.served >= n && !g.done) { g.done = true; const r = g.pts / (n * 100); say('rose_dinner', "Dinner's ready!", 'rose'); g.result = { score: Math.max(0, g.pts * 3), stars: starsFor(r, .8, .6, .35), detail: Math.round(r * 100) + '% cooked to perfection' + (g.burnt ? ' · ' + g.burnt + ' burnt' : '') }; }
+  };
+  g.draw = () => {
+    x.fillStyle = lg(0, 0, 0, H, [[0, '#e9dcc4'], [1, '#c9b89a']]); x.fillRect(0, 0, W, H);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 22; c++) rr(c * 92 + (r % 2) * 46 - 40, 40 + r * 46, 88, 42, 4, 'rgba(255,255,255,.35)', 'rgba(150,130,100,.3)', 2);
+    rr(1660, 60, 300, 230, 8, '#9fd0f0', '#f4f4f4', 12); line(1810, 60, 1810, 290, '#f4f4f4', 8); ell(1760, 200, 60, 40, '#6aa84f');
+    if (g.t % 18 > 12) fox(1830, 280, 70, { flip: true });
+    rr(300, 380, 1400, 520, 18, '#3a3a40'); rr(300, 360, 1400, 40, 10, '#d9d2c2');
+    for (let i = 0; i < slots; i++) {
+      const X = 380 + i * (1240 / slots), w = 1240 / slots - 30, s = g.slot[i];
+      ell(X + w / 2, 520, w * .38, 46, '#1e1e22', '#55555c', 6);
+      if (s) {
+        const hot = s.p > .86 ? clamp((s.p - .86) * 4, 0, 1) : 0;
+        rr(X + w / 2 - 110, 420, 220, 110, 30, '#8a8a90', '#2a2a2a', 4); txt(s.e, X + w / 2, 460, 90, '#000', 'center', '400');
+        if (hot) { x.globalAlpha = hot * .8; for (let k = 0; k < 4; k++) ell(X + w / 2 - 50 + k * 34, 380 - ((T * 60 + k * 23) % 80), 18, 26, 'rgba(60,60,60,.7)'); x.globalAlpha = 1; }
+        if (s.boost > 0) txt('🔥 TONY!', X + w / 2, 395, 26, '#ff7a3a', 'center', '900', '#000', 5);
+        const bx = X + 10, bw = w - 20, Y = 640; rr(bx, Y, bw, 50, 25, '#2a2a2a'); rr(bx + bw * .62, Y + 4, bw * .34, 42, 20, '#d9a21a'); rr(bx + bw * .72, Y + 4, bw * .14, 42, 18, '#3fbf4a');
+        rr(bx + 4, Y + 4, Math.max(0, Math.min(1.12, s.p) / 1.12) * (bw - 8), 42, 20, 'rgba(255,255,255,.55)');
+        line(bx + bw * Math.min(1, s.p), Y - 10, bx + bw * Math.min(1, s.p), Y + 60, '#fff', 6);
+        txt(s.n, X + w / 2, 740, 32, '#fff', 'center');
+        txt('TAP', X + w / 2, 800, 30, 'rgba(255,255,255,.5)', 'center');
+      }
+    }
+    ROSE(160, 900, 420, { apron: '#e9e2d0', armR: -.5 }); TONY(1840, 900, 380, { armL: -.6 });
+    rr(W - 400, 150, 380, 130, 26, 'rgba(18,22,14,.84)'); txt('SERVED', W - 370, 190, 26, '#b9ad86'); txt(g.served + ' / ' + n, W - 370, 240, 44, '#f3e7b6');
+    popText(g.pops, DT);
+  };
+  g.title = 'SUNDAY ROAST'; g.sub = 'Take each dish off in the green'; g.shoutY = 150;
+  return g;
+}
+
+/* ===================== 4. ARCHERY ===================== */
+function archTarget(X, Y, r) {
+  const cols = ['#f4f4f4', '#f4f4f4', '#1a1a1a', '#1a1a1a', '#2a7ad8', '#2a7ad8', '#e0362a', '#e0362a', '#f2cf1e', '#f2cf1e'];
+  for (let i = 0; i < 10; i++) ell(X, Y, r * (1 - i / 10), r * (1 - i / 10), cols[i], i === 2 || i === 3 ? '#f4f4f4' : '#1a1a1a', 1.5);
+  line(X - 4, Y, X + 4, Y, '#1a1a1a', 1); line(X, Y - 4, X, Y + 4, '#1a1a1a', 1);
+}
+function gameArchery(lvl) {
+  const D = DIFF(), R0 = [118, 98, 82][lvl - 1], sway = [9, 15, 22][S.diff] * (1 + (lvl - 1) * .2);
+  const g = { arrows: [10, 12, 12][lvl - 1], used: 0, score: 0, holes: [], pops: [], aim: { ax: W / 2, ay: 420, t: 0, drag: null }, fly: null, wind: 0, tx: 1000, ty: 430, t: 0, done: false, gust: 0 };
+  function newWind() { g.wind = (Math.random() * 2 - 1) * [5, 9, 14][lvl - 1]; }
+  newWind();
+  say('rose_archery', 'Right. Nobody talk.', 'rose');
+  g.down = p => { if (g.done) return; g.aim.drag = { id: p.id, px: p.x, py: p.y }; };
+  g.move = p => { const a = g.aim, d = a.drag; if (!d || d.id !== p.id) return; a.ax = clamp(a.ax + (p.x - d.px) * 1.5, 40, W - 40); a.ay = clamp(a.ay + (p.y - d.py) * 1.5, 140, H - 60); d.px = p.x; d.py = p.y; };
+  g.onUp = p => { if (g.aim.drag && g.aim.drag.id === p.id) g.aim.drag = null; };
+  const swayAt = () => { const k = sway * (1 + Math.max(0, g.aim.t - 3) * .3); return { x: Math.sin(T * 1.4) * k + Math.sin(T * 3.3) * k * .35, y: Math.sin(T * 2.1 + 1) * k * .8 }; };
+  function loose() {
+    if (g.fly || g.done || g.used >= g.arrows) return;
+    const s = swayAt(); g.used++; SFX.twang();
+    g.fly = { t: 0, x: g.aim.ax + s.x + g.wind * 7 + g.gust * 5, y: g.aim.ay + s.y + 6 }; g.aim.t = 0;
+  }
+  function land(f) {
+    const r = R0, d = Math.hypot(f.x - g.tx, f.y - g.ty), ring = d > r ? 0 : 10 - Math.floor(d / r * 10);
+    g.score += ring; SFX.thwack();
+    g.holes.push({ dx: f.x - g.tx, dy: f.y - g.ty, hit: ring > 0 });
+    g.pops.push({ s: ring === 10 ? (d < r * .05 ? 'X! 10' : '10!') : ring ? String(ring) : 'MISS', x: f.x, y: f.y - 70, a: 0, col: ring >= 9 ? '#ffd23a' : ring ? '#fff' : '#ff7a6a', size: ring >= 9 ? 64 : 48 });
+    if (ring === 10 && Math.random() < .5) say('tony_told', 'I taught her that.', 'tony');
+    if (!ring && Math.random() < .5) say('rose_wind', 'That was the wind.', 'rose');
+    if (g.used % 3 === 0) newWind();
+    if (g.used >= g.arrows) later(g, 0.7, () => { g.done = true; const pct = g.score / (g.arrows * 10); g.result = { score: g.score * 10, stars: starsFor(pct, .8, .66, .48), detail: g.score + ' / ' + g.arrows * 10 + ' points · ' + g.holes.filter(h => h.hit).length + ' on the target' }; });
+  }
+  g.update = dt => {
+    if (g.done) return; g.t += dt;
+    if (g.fly) { g.fly.t += dt; if (g.fly.t > .55) { land(g.fly); g.fly = null; } }
+    else g.aim.t += dt;
+    if (lvl >= 2) { g.tx = 1000 + Math.sin(g.t * [0, .55, .8][lvl - 1]) * [0, 260, 380][lvl - 1]; }
+    if (lvl === 3) { g.gust = Math.sin(g.t * .9) * 2 + Math.sin(g.t * 2.3); g.ty = 430 + Math.sin(g.t * .7) * 50; }
+  };
+  g.draw = () => {
+    sky(lvl === 3); for (let i = 0; i < 4; i++) ell((i * 560 + T * (8 + g.wind * 3)) % (W + 500) - 250, 100 + rnd(i) * 90, 180, 42, 'rgba(255,255,255,.65)');
+    ell(400, 560, 600, 90, '#5f8f45'); ell(1500, 560, 700, 110, '#5a8a42');
+    x.fillStyle = lg(0, 540, 0, H, [[0, '#7ab85a'], [1, '#4f8a3a']]); x.fillRect(0, 540, W, H - 540);
+    for (let i = 0; i < 8; i++) line(0, 560 + i * 48, W, 560 + i * 48, 'rgba(255,255,255,.12)', 3);
+    rr(g.tx - 8, g.ty + R0 * .9, 16, 540 - g.ty, 4, '#6a4a2a'); rr(g.tx - R0 * 1.15, g.ty - R0 * 1.15, R0 * 2.3, R0 * 2.3, 14, '#c9b48a', '#8a7a5a', 4);
+    archTarget(g.tx, g.ty, R0);
+    for (const h of g.holes) { ell(g.tx + h.dx, g.ty + h.dy, 5, 5, '#222'); line(g.tx + h.dx, g.ty + h.dy, g.tx + h.dx + 14, g.ty + h.dy + 16, '#e0e0e0', 4); }
+    // flag shows wind
+    line(1760, 540, 1760, 300, '#ddd', 6); const fl = clamp(g.wind / 14, -1, 1); poly([1760, 300, 1760 + fl * 150, 320 + Math.sin(T * 9) * 6, 1760, 350], '#e0362a');
+    ROSE(170, 900, 440, { armL: -1.55, armR: -1.2, cross: true });
+    x.save(); x.strokeStyle = '#6a3a1a'; x.lineWidth = 12; x.beginPath(); x.arc(110, 590, 190, -1.2, 1.2); x.stroke(); x.restore();
+    if (g.fly) { const f = g.fly, k = f.t / .55, ax = lerp(260, f.x, k), ay = lerp(600, f.y, k) - Math.sin(k * Math.PI) * 60; line(ax - 40, ay + 8, ax + 10, ay, '#e9e2d0', 6); }
+    // scope
+    if (!g.done) {
+      const s = swayAt(), sx = g.aim.ax + s.x, sy = g.aim.ay + s.y, Rr = 160, Z = 2.4;
+      x.save(); x.beginPath(); x.arc(sx, sy, Rr, 0, Math.PI * 2); x.clip();
+      x.fillStyle = '#6aa84f'; x.fillRect(sx - Rr, sy - Rr, Rr * 2, Rr * 2);
+      x.translate(sx, sy); x.scale(Z, Z); x.translate(-sx, -sy);
+      rr(g.tx - R0 * 1.15, g.ty - R0 * 1.15, R0 * 2.3, R0 * 2.3, 14, '#c9b48a'); archTarget(g.tx, g.ty, R0);
+      for (const h of g.holes) ell(g.tx + h.dx, g.ty + h.dy, 3, 3, '#222');
+      x.restore();
+      ell(sx, sy, Rr, Rr, null, '#1a1a1a', 10); line(sx - Rr, sy, sx - 14, sy, 'rgba(0,0,0,.75)', 3); line(sx + 14, sy, sx + Rr, sy, 'rgba(0,0,0,.75)', 3); line(sx, sy - Rr, sx, sy - 14, 'rgba(0,0,0,.75)', 3); line(sx, sy + 14, sx, sy + Rr, 'rgba(0,0,0,.75)', 3);
+      ell(sx, sy, 5, 5, '#ff3a2a');
+    }
+    rr(W - 400, 150, 380, 230, 26, 'rgba(18,22,14,.84)');
+    txt('WIND', W - 370, 190, 26, '#b9ad86'); txt((g.wind < 0 ? '← ' : '→ ') + Math.abs(Math.round(g.wind)) + ' mph', W - 370, 236, 38, '#f3e7b6');
+    txt('ARROWS ' + (g.arrows - g.used) + ' · ' + g.score + ' pts', W - 370, 300, 28, '#f3e7b6'); for (let i = 0; i < g.arrows; i++) rr(W - 372 + i * 28, 324, 18, 34, 5, i < g.arrows - g.used ? '#ffd23a' : 'rgba(255,255,255,.15)');
+    if (!g.done) button('🏹 LOOSE', W - 400, H - 250, 370, 220, '#8a2a1e', loose, null, 64);
+    if (!g.aim.drag && !g.done) txt('Drag anywhere to aim · tap LOOSE', W / 2 - 150, H - 40, 30, '#fff', 'center', '800', 'rgba(0,0,0,.7)', 6);
+    popText(g.pops, DT);
+  };
+  g.title = 'ARCHERY'; g.sub = ['Club night · 30 m', 'Moving target', 'County shoot · gusty'][lvl - 1]; g.shoutY = 140; g.outdoor = true;
+  return g;
+}
+
+/* ===================== 5. PHOTO SORTING ===================== */
+const ERAS = [
+  { d: '1960s', tint: 'bw', items: [['🎸', 'Mop-top band'], ['📺', 'Black & white telly'], ['🚗', 'New Mini'], ['💃', 'Beehive do'], ['🚀', 'Moon landing on telly']] },
+  { d: '1970s', tint: 'orange', items: [['🕺', 'Flares'], ['🟠', 'Space hopper'], ['📻', 'Radiogram'], ['🌼', 'Flowery wallpaper'], ['🚙', 'Ford Cortina']] },
+  { d: '1980s', tint: 'pop', items: [['🎧', 'Walkman'], ['🕹️', 'Arcade machine'], ['📼', 'VHS tapes'], ['🧩', 'Rubik’s cube'], ['🧥', 'Shoulder pads']] },
+  { d: '1990s', tint: 'warm', items: [['💿', 'CD player'], ['📟', 'Pager'], ['🎮', 'Games console'], ['🥚', 'Tamagotchi'], ['📞', 'Brick phone']] },
+  { d: '2000s', tint: 'digital', items: [['📱', 'Flip phone'], ['🎵', 'MP3 player'], ['📀', 'DVD box set'], ['💻', 'Chunky laptop'], ['📸', 'Digital camera']] },
+  { d: '2010s', tint: 'clean', items: [['🤳', 'Selfie stick'], ['⌚', 'Smartwatch'], ['🛴', 'Scooter'], ['🥑', 'Avocado toast'], ['📲', 'Tablet']] },
+];
+const TINT = { bw: ['#d8d8d8', '#6a6a6a', 'grayscale(1) contrast(1.1)'], orange: ['#f2c98a', '#a8602a', 'sepia(.6) saturate(1.4)'], pop: ['#ff7ac0', '#2a6ad8', 'saturate(1.5)'], warm: ['#ffd08a', '#c25a2a', 'saturate(1.1)'], digital: ['#cfe6ff', '#4a6a9a', 'none'], clean: ['#e8f4ff', '#3a8ad8', 'none'] };
+function gameSort(lvl) {
+  const D = DIFF(), eras = ERAS.slice(0, [4, 5, 6][lvl - 1]), n = [12, 16, 20][lvl - 1], life = [7.5, 5.5, 4.2][lvl - 1] / D;
+  const g = { i: 0, cur: null, pops: [], right: 0, wrong: 0, t: 0, done: false, drag: null, seen: [], fly: null };
+  say('tony_photos', "Ten thousand photos. Nobody's labelled a single one.", 'tony');
+  const binX = k => 100 + k * ((W - 200) / (eras.length + 1)), binW = (W - 200) / (eras.length + 1) - 20;
+  function next() {
+    if (g.i >= n) { g.done = true; const pct = g.right / n; g.result = { score: Math.max(0, g.right * 100 - g.wrong * 40), stars: starsFor(pct, .88, .72, .5), detail: g.right + ' of ' + n + ' photos sorted right' }; return; }
+    const blurry = lvl > 1 && Math.random() < .18, dupe = !blurry && lvl > 1 && g.seen.length > 3 && Math.random() < .14;
+    let e, it; if (dupe) { const s = pick(g.seen); e = s.e; it = s.it; } else { e = Math.floor(Math.random() * eras.length); it = pick(eras[e].items); }
+    g.cur = { e, it, blurry, dupe, t: 0, x: W / 2, y: 400, rot: (Math.random() - .5) * .2, rose: Math.random() < .2 };
+    if (!dupe && !blurry) g.seen.push({ e, it }); g.i++;
+  }
+  function sortTo(k) {
+    const c = g.cur; if (!c) return; const binIt = k === eras.length, ok = (c.blurry || c.dupe) ? binIt : (!binIt && k === c.e);
+    if (ok) { g.right++; SFX.ding(); g.pops.push({ s: c.blurry || c.dupe ? 'BINNED' : '✓ ' + eras[c.e].d, x: binX(k) + binW / 2, y: 640, a: 0, col: '#9fe38a' }); }
+    else { g.wrong++; SFX.bad(); g.pops.push({ s: c.dupe ? 'DUPLICATE!' : c.blurry ? 'TOO BLURRY!' : 'IT WAS ' + eras[c.e].d, x: binX(k) + binW / 2, y: 640, a: 0, col: '#ff7a6a' }); if (g.wrong === 2) say('rose_photos', "That's not 1970, Tony. That's last Tuesday.", 'rose'); }
+    g.fly = { x: c.x, y: c.y, tx: binX(k) + binW / 2, ty: 820, t: 0, c }; g.cur = null; later(g, 0.3, next);
+  }
+  next();
+  g.down = p => { if (g.done || !g.cur) return; const c = g.cur; if (Math.abs(p.x - c.x) < 220 && Math.abs(p.y - c.y) < 260) { g.drag = { id: p.id, ox: p.x - c.x, oy: p.y - c.y }; return; }
+    for (let k = 0; k <= eras.length; k++) if (p.x > binX(k) && p.x < binX(k) + binW && p.y > 700) return sortTo(k); };
+  g.move = p => { if (g.drag && g.cur && g.drag.id === p.id) { g.cur.x = p.x - g.drag.ox; g.cur.y = p.y - g.drag.oy; } };
+  g.onUp = p => { if (!g.drag || g.drag.id !== p.id) return; g.drag = null; const c = g.cur; if (!c) return;
+    for (let k = 0; k <= eras.length; k++) if (c.x > binX(k) - 40 && c.x < binX(k) + binW + 40 && c.y > 560) return sortTo(k);
+    c.x = W / 2; c.y = 400; };
+  g.update = dt => {
+    if (g.done) return; g.t += dt; if (g.fly) { g.fly.t += dt * 3; if (g.fly.t >= 1) g.fly = null; }
+    const c = g.cur; if (c && !g.drag) { c.t += dt; if (c.t > life) { g.wrong++; SFX.bad(); g.pops.push({ s: 'TOO SLOW!', x: W / 2, y: 300, a: 0, col: '#ff7a6a' }); g.cur = null; later(g, 0.3, next); } }
+  };
+  function photo(c, X, Y, sc) {
+    x.save(); x.translate(X, Y); x.rotate(c.rot); x.scale(sc, sc);
+    x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 24; x.shadowOffsetY = 10; rr(-190, -230, 380, 440, 8, '#fbf8f0'); x.shadowColor = 'transparent';
+    const t = TINT[ERAS[c.e].tint]; x.fillStyle = lg(0, -200, 0, 120, [[0, t[0]], [1, t[1]]]); x.fillRect(-160, -200, 320, 300);
+    if (c.blurry) x.filter = 'blur(14px)'; else x.filter = t[2];
+    txt(c.it[0], 0, -60, 190, '#000', 'center', '400');
+    if (c.rose) { x.save(); x.translate(110, 80); x.scale(.32, .32); ROSE(0, 0, 400, { armL: -1.3, armR: -.4 }); x.restore(); }
+    x.filter = 'none';
+    if (ERAS[c.e].tint === 'bw' || ERAS[c.e].tint === 'orange') { x.fillStyle = 'rgba(120,80,20,.15)'; x.fillRect(-160, -200, 320, 300); }
+    txt(c.blurry ? '???' : c.it[1] + (c.rose ? ' (Rosemary working)' : ''), 0, 152, c.rose ? 22 : 30, '#2a3a8a', 'center', '700');
+    x.restore();
+  }
+  g.draw = () => {
+    x.fillStyle = lg(0, 0, 0, H, [[0, '#3a3530'], [1, '#221e1a']]); x.fillRect(0, 0, W, H);
+    rr(1500, 140, 460, 330, 16, '#1a1a1e', '#555', 6); rr(1520, 160, 420, 270, 6, '#2a4a7a'); for (let i = 0; i < 12; i++) rr(1535 + (i % 4) * 102, 175 + Math.floor(i / 4) * 85, 92, 72, 4, ['#6a8ab0', '#b08a6a', '#8ab06a'][i % 3]); txt('📁 Photos (9,876 unsorted)', 1730, 452, 22, '#cfd8e8', 'center', '700');
+    TONY(260, 640, 360, { smug: g.right > g.wrong, frown: g.wrong > g.right + 1 });
+    for (let k = 0; k <= eras.length; k++) {
+      const X = binX(k), bin = k === eras.length;
+      x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 16; rr(X, 700, binW, 190, 22, bin ? '#5a2a22' : '#c9a46a'); x.restore();
+      rr(X + 8, 700, binW - 16, 40, 12, 'rgba(255,255,255,.18)');
+      txt(bin ? '🗑️' : '📦', X + binW / 2, 790, 70, '#fff', 'center', '400');
+      txt(bin ? 'Blurry / dupe' : eras[k].d, X + binW / 2, 856, bin ? 24 : 34, '#fff', 'center', '900', 'rgba(0,0,0,.4)', 5);
+    }
+    if (g.fly) { const f = g.fly; photo(f.c, lerp(f.x, f.tx, f.t), lerp(f.y, f.ty, f.t), .6 * (1 - f.t * .6)); }
+    const c = g.cur;
+    if (c) { photo(c, c.x, c.y, .95);
+      const left = 1 - c.t / life; rr(W / 2 - 200, 150, 400, 26, 13, 'rgba(0,0,0,.5)'); rr(W / 2 - 200, 150, 400 * left, 26, 13, left < .3 ? '#ff6a4a' : '#ffd23a');
+      if (c.dupe) txt('Hmm… seen this one?', W / 2 + 260, 640, 26, '#ffd23a', 'left', '800', '#000', 5); }
+    rr(W - 400, 500, 380, 130, 26, 'rgba(18,22,14,.84)'); txt('PHOTO ' + Math.min(g.i, n) + ' / ' + n, W - 370, 545, 30, '#f3e7b6'); txt('✓ ' + g.right + '   ✗ ' + g.wrong, W - 370, 600, 32, '#b9ad86');
+    popText(g.pops, DT);
+  };
+  g.title = 'PHOTO SORTING'; g.sub = 'Drag each photo to its decade'; g.shoutY = 72;
+  return g;
+}
+
+/* ===================== 6. FAMILY TREE ===================== */
+const TREE_FACTS = ['Fined two shillings for a runaway pig', 'Was a highwayman! …no, a postman', 'Married three times. All called Mary', 'Won a medal for the biggest marrow', 'Ran the village pub for 40 years', 'Once shook hands with a duke', 'Fell in the canal twice in one day', 'Invented a better mousetrap. It didn’t catch on', 'Sailed to America, came back, didn’t like it', 'Kept 30 pigeons in the attic', 'The family’s first “manager”. Didn’t lift a thing', 'Built her own house. Of course she did'];
+const JOBS = ['Blacksmith', 'Mill worker', 'Coal miner', 'Baker', 'Fisherman', 'Farm labourer', 'Weaver', 'Publican', 'Railway porter', 'Cobbler', 'Lace maker', 'Chimney sweep', 'Dairymaid', 'Ship’s cook'];
+const PLACES = ['Bolton', 'Wigan', 'Folkestone', 'Hythe', 'Preston', 'Dover', 'Canterbury', 'Blackburn', 'Bury', 'Ashford', 'Deal', 'Rochdale'];
+const NAMES = ['Albert', 'Florence', 'Walter', 'Edith', 'Harold', 'Ada', 'Ernest', 'Mabel', 'Arthur', 'Lily', 'Percy', 'Violet', 'Sidney', 'Ethel', 'Cyril', 'Nellie'];
+function gameTree(lvl) {
+  const D = DIFF(), n = [6, 8, 10][lvl - 1], nc = [3, 4, 4][lvl - 1], life = [22, 16, 12][lvl - 1] / D, near = [12, 7, 3][lvl - 1];
+  const g = { i: 0, q: null, pops: [], right: 0, wrong: 0, found: [], done: false, t: 0, reveal: null };
+  say('tony_tree', "I've found us a duke. Probably.", 'tony');
+  function next() {
+    if (g.i >= n) { g.done = true; const pct = g.right / n; g.result = { score: Math.max(0, g.right * 150 - g.wrong * 60), stars: starsFor(pct, .9, .7, .5), detail: g.right + ' of ' + n + ' ancestors found' }; return; }
+    const born = 1780 + Math.floor(Math.random() * 120), real = { n: pick(NAMES), b: born, p: pick(PLACES), j: pick(JOBS) };
+    const cards = [real];
+    while (cards.length < nc) {
+      const f = Object.assign({}, real), w = cards.length % 3;
+      if (w === 1) f.b = born + (Math.random() < .5 ? -1 : 1) * (near + Math.floor(Math.random() * near));
+      else if (w === 2) f.p = pick(PLACES.filter(p => p !== real.p));
+      else f.j = pick(JOBS.filter(j => j !== real.j));
+      if (lvl === 3 && Math.random() < .5) f.b = born + (Math.random() < .5 ? -1 : 1) * (near + 1 + Math.floor(Math.random() * 3));
+      cards.push(f);
+    }
+    cards.sort(() => Math.random() - .5);
+    const lo = born - (lvl === 1 ? 5 : lvl === 2 ? 3 : 2), hi = born + (lvl === 1 ? 5 : lvl === 2 ? 3 : 2);
+    g.q = { real, cards, t: 0, clue: [real.n + ', born ' + lo + '–' + hi, 'Lived in ' + real.p, 'Worked as a ' + real.j.toLowerCase()] };
+    g.i++;
+  }
+  function choose(k) {
+    const q = g.q; if (!q || g.reveal) return; const c = q.cards[k], ok = c === q.real;
+    if (ok) { g.right++; SFX.ding(); const fact = pick(TREE_FACTS); g.found.push({ n: c.n, b: c.b }); g.reveal = { t: 0, fact, ok: true }; if (/highwayman|duke/i.test(fact)) say('tony_knew', 'I knew it!', 'tony'); }
+    else { g.wrong++; SFX.bad(); const why = c.b !== q.real.b ? 'Wrong dates!' : c.p !== q.real.p ? 'Wrong town!' : 'Wrong job!'; g.reveal = { t: 0, fact: why + ' That’s a different ' + c.n + '.', ok: false }; if (g.wrong === 2) say('rose_tree', 'Tony, that one died before he was born.', 'rose'); }
+  }
+  next();
+  const cardPos = k => { const w = (1500 - 30 * (nc - 1)) / nc; return { X: 440 + k * (w + 30), Y: 470, w, h: 330 }; };
+  g.down = p => { if (g.done) return; if (g.reveal && g.reveal.t > .4) { g.reveal = null; g.q = null; next(); return; } if (!g.q) return;
+    for (let k = 0; k < nc; k++) { const c = cardPos(k); if (p.x > c.X && p.x < c.X + c.w && p.y > c.Y && p.y < c.Y + c.h) return choose(k); } };
+  g.update = dt => { if (g.done) return; g.t += dt; if (g.reveal) { g.reveal.t += dt; if (g.reveal.t > 2.6) { g.reveal = null; g.q = null; next(); } return; }
+    if (g.q) { g.q.t += dt; if (g.q.t > life) { g.wrong++; SFX.bad(); g.reveal = { t: 0, fact: 'Out of time! The library’s closing.', ok: false }; } } };
+  g.draw = () => {
+    x.fillStyle = lg(0, 0, 0, H, [[0, '#3a2e24'], [1, '#1e1812']]); x.fillRect(0, 0, W, H);
+    // the tree on the left
+    rr(30, 150, 380, 740, 24, 'rgba(255,240,210,.08)', '#8a6a3a', 3); txt('🌳 THE TREE', 220, 190, 30, '#e8d4a8', 'center');
+    line(220, 860, 220, 260, '#6a4a22', 18);
+    g.found.forEach((f, i) => { const X = 80 + (i % 2) * 180 + 40, Y = 820 - Math.floor(i / 2) * 120; rr(X - 70, Y - 36, 140, 72, 14, '#e8d4a8', '#6a4a22', 3); txt(f.n, X, Y - 8, 24, '#3a2a14', 'center'); txt('b. ' + f.b, X, Y + 20, 20, '#6a4a22', 'center', '700'); });
+    TONY(1810, 900, 330, { glasses: true, smug: g.right > g.wrong });
+    const q = g.q;
+    if (q) {
+      rr(440, 150, 1500, 280, 24, '#f4ead2', '#8a6a3a', 4); txt('🔎 WHO ARE WE LOOKING FOR?', 480, 200, 30, '#6a4a22');
+      q.clue.forEach((cl, i) => txt('• ' + cl, 490, 262 + i * 52, 40, '#2a1e10', 'left', '800'));
+      const left = 1 - q.t / life; rr(1500, 186, 400, 24, 12, 'rgba(0,0,0,.2)'); rr(1500, 186, 400 * Math.max(0, left), 24, 12, left < .3 ? '#d84a2a' : '#5a8a3a');
+      q.cards.forEach((c, k) => { const p = cardPos(k);
+        x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 16; rr(p.X, p.Y, p.w, p.h, 18, '#efe2c2', '#8a6a3a', 3); x.restore();
+        txt('PARISH RECORD', p.X + p.w / 2, p.Y + 40, 22, '#8a6a3a', 'center', '800');
+        txt(c.n, p.X + p.w / 2, p.Y + 100, 44, '#2a1e10', 'center');
+        txt('Born ' + c.b, p.X + 30, p.Y + 170, 32, '#2a1e10', 'left', '800'); txt(c.p, p.X + 30, p.Y + 222, 32, '#2a1e10', 'left', '800'); txt(c.j, p.X + 30, p.Y + 274, c.j.length > 12 ? 26 : 32, '#2a1e10', 'left', '800');
+        if (g.reveal && c === q.real) rr(p.X - 6, p.Y - 6, p.w + 12, p.h + 12, 22, null, '#3fbf4a', 8); });
+    }
+    if (g.reveal) { const r = g.reveal; rr(440, 820, 1500, 76, 22, r.ok ? 'rgba(40,120,50,.92)' : 'rgba(150,40,30,.92)'); txt((r.ok ? '✓ Found! ' : '✗ ') + r.fact, 1190, 858, 32, '#fff', 'center', '900'); }
+    rr(W - 400, 150, 380, 0, 0, null);
+    txt('Record ' + Math.min(g.i, n) + ' / ' + n + '  ·  ✓ ' + g.right + '  ✗ ' + g.wrong, 220, 236, 22, '#e8d4a8', 'center', '800');
+    popText(g.pops, DT);
+  };
+  g.title = 'FAMILY TREE'; g.sub = 'Tap the record that matches every clue'; g.shoutY = 72;
+  return g;
+}
+function gameBonus(lvl) {
+  const D = DIFF(), sway = [8, 13, 19][S.diff];
+  const g = { arrows: 5, used: 0, hits: 0, prize: 0, pops: [], aim: { ax: W / 2, ay: 420, t: 0, drag: null }, fly: null, t: 0, done: false, apples: [], wind: (Math.random() * 2 - 1) * 6 };
+  for (let i = 0; i < 3; i++) g.apples.push({ x0: 700 + i * 320, y: 470 - i * 20, ph: Math.random() * 6, sp: (.5 + Math.random() * .5) * lvl * D, amp: 60 + lvl * 50, hit: false });
+  say('rose_archery', 'Right. Nobody talk.', 'rose');
+  g.down = p => { if (!g.done) g.aim.drag = { id: p.id, px: p.x, py: p.y }; };
+  g.move = p => { const a = g.aim, d = a.drag; if (!d || d.id !== p.id) return; a.ax = clamp(a.ax + (p.x - d.px) * 1.5, 40, W - 40); a.ay = clamp(a.ay + (p.y - d.py) * 1.5, 140, H - 60); d.px = p.x; d.py = p.y; };
+  g.onUp = p => { if (g.aim.drag && g.aim.drag.id === p.id) g.aim.drag = null; };
+  const ax = a => a.x0 + Math.sin(g.t * a.sp + a.ph) * a.amp;
+  const swayAt = () => ({ x: Math.sin(T * 1.4) * sway + Math.sin(T * 3.3) * sway * .35, y: Math.sin(T * 2.1 + 1) * sway * .8 });
+  function loose() { if (g.fly || g.done || g.used >= g.arrows) return; const s = swayAt(); g.used++; SFX.twang(); g.fly = { t: 0, x: g.aim.ax + s.x + g.wind * 6, y: g.aim.ay + s.y }; }
+  function land(f) {
+    let best = null; for (const a of g.apples) if (!a.hit) { const d = Math.hypot(f.x - ax(a), f.y - a.y); if (d < 46 && (!best || d < best.d)) best = { a, d }; }
+    const gnomeHit = !best && g.apples.some(a => Math.abs(f.x - ax(a)) < 50 && f.y > a.y + 30 && f.y < a.y + 190);
+    if (best) { best.a.hit = true; g.hits++; const pr = best.d < 15 ? 300 : 200; g.prize += pr; SFX.ding(); g.pops.push({ s: (best.d < 15 ? 'BULLSEYE! ' : 'APPLE! ') + '+£' + pr, x: f.x, y: f.y - 70, a: 0, col: '#9fe38a' }); }
+    else if (gnomeHit) { SFX.bad(); g.prize = Math.max(0, g.prize - 100); g.pops.push({ s: 'GERALD! −£100', x: f.x, y: f.y - 70, a: 0, col: '#ff7a6a' }); say('tony_gnome', 'Not Gerald!', 'tony', true); }
+    else { SFX.thwack(); g.pops.push({ s: 'MISS', x: f.x, y: f.y - 70, a: 0, col: '#fff' }); }
+    if (g.used >= g.arrows || g.hits === 3) later(g, 0.7, () => { if (g.hits === 3 && g.used < g.arrows) g.prize += (g.arrows - g.used) * 100; g.done = true; g.result = { score: g.prize, stars: g.hits >= 3 ? 3 : g.hits === 2 ? 2 : g.hits ? 1 : 0, detail: g.hits + ' of 3 apples · £' + g.prize + ' prize money', prize: g.prize }; });
+  }
+  g.update = dt => { if (g.done) return; g.t += dt; if (g.fly) { g.fly.t += dt; if (g.fly.t > .5) { land(g.fly); g.fly = null; } } };
+  g.draw = () => {
+    sky(true); x.fillStyle = lg(0, 540, 0, H, [[0, '#7ab85a'], [1, '#4f8a3a']]); x.fillRect(0, 540, W, H - 540);
+    rr(450, 600, 1100, 20, 6, '#8a5a2a');
+    for (const a of g.apples) { const X = ax(a); rr(X - 50, a.y + 120, 100, 30, 6, '#8a5a2a'); gnome(X, a.y + 130, 1.6); if (!a.hit) { ell(X, a.y - 92, 30, 28, '#d8282a', '#7a1010', 3); line(X, a.y - 120, X + 6, a.y - 134, '#5a3a1a', 5); ell(X + 14, a.y - 128, 12, 6, '#4aa83a'); } else txt('✔', X, a.y - 92, 50, '#9fe38a', 'center'); }
+    for (const a of g.apples) a.y = a.y; // keep
+    ROSE(170, 900, 440, { armL: -1.55, armR: -1.2, cross: true });
+    if (g.fly) { const f = g.fly, k = f.t / .5, X = lerp(260, f.x, k), Y = lerp(600, f.y, k) - Math.sin(k * Math.PI) * 50; line(X - 40, Y + 8, X + 10, Y, '#e9e2d0', 6); }
+    if (!g.done) { const s = swayAt(), sx = g.aim.ax + s.x, sy = g.aim.ay + s.y; ell(sx, sy, 70, 70, 'rgba(255,255,255,.08)', '#1a1a1a', 6); line(sx - 70, sy, sx + 70, sy, 'rgba(0,0,0,.7)', 3); line(sx, sy - 70, sx, sy + 70, 'rgba(0,0,0,.7)', 3); ell(sx, sy, 5, 5, '#ff3a2a'); }
+    rr(W - 400, 150, 380, 200, 26, 'rgba(18,22,14,.84)'); txt('PRIZE £' + g.prize, W - 370, 200, 40, '#9fe38a'); txt('ARROWS ' + (g.arrows - g.used), W - 370, 256, 30, '#f4ead2'); txt('Wind ' + (g.wind < 0 ? '←' : '→') + ' ' + Math.abs(Math.round(g.wind)), W - 370, 306, 28, '#c9c2a2', 'left', '800');
+    if (!g.done) button('🏹 LOOSE', W - 400, H - 250, 370, 220, '#8a2a1e', loose, null, 64);
+    if (!g.aim.drag && !g.done) txt('Drag to aim · tap LOOSE · don’t hit Gerald!', W / 2 - 150, H - 40, 30, '#fff', 'center', '800', 'rgba(0,0,0,.7)', 6);
+    popText(g.pops, DT);
+  };
+  g.title = 'BONUS: APPLE SHOOT'; g.sub = 'Prize money for the pension pot'; g.shoutY = 140; g.outdoor = false;
+  return g;
+}
+const GAMES = { smash: gameSmash, deck: gameDeck, roast: gameRoast, archery: gameArchery, photos: gameSort, tree: gameTree, bonus: gameBonus };
+
+/* ===================== scenes ===================== */
+const VOICE_LIST = [
+  ['tony_plan', "Right. I've drawn up a plan.", 'tony'], ['tony_spreadsheet', "I've done a spreadsheet for this.", 'tony'], ['tony_left', 'Bit to the left, love.', 'tony'],
+  ['tony_dinner', "When's dinner, love?", 'tony'], ['tony_help', "I've turned it up for you, love.", 'tony'], ['tony_gnome', 'Not Gerald!', 'tony'],
+  ['tony_told', 'I taught her that.', 'tony'], ['tony_photos', "Ten thousand photos. Nobody's labelled a single one.", 'tony'], ['tony_tree', "I've found us a duke. Probably.", 'tony'],
+  ['tony_knew', 'I knew it!', 'tony'], ['tony_brushless', "But this one's brushless, love.", 'tony'], ['tony_gift', "Happy anniversary, love. You'll never guess what it is.", 'tony'],
+  ['tony_our', 'Lovely, isn’t it? Our deck. I project-managed it.', 'tony'], ['tony_well', 'Well done us.', 'tony'],
+  ['rose_stand', 'Stand back, Tony.', 'rose'], ['rose_tony', "That's going in the skip.", 'rose'], ['rose_burnt', 'Who turned the oven up?!', 'rose'], ['rose_dinner', "Dinner's ready!", 'rose'],
+  ['rose_archery', 'Right. Nobody talk.', 'rose'], ['rose_wind', 'That was the wind.', 'rose'], ['rose_photos', "That's not 1970, Tony. That's last Tuesday.", 'rose'],
+  ['rose_tree', 'Tony, that one died before he was born.', 'rose'], ['rose_sledge', "…It's a sledgehammer, Tony.", 'rose'], ['rose_four', "Tony, I've already GOT four of these.", 'rose'],
+  ['rose_fox', 'Hello, sweetheart. Here you go.', 'rose'], ['rose_again', 'Again. Properly this time.', 'rose'], ['rose_good', "Not bad. I'll take that.", 'rose'],
+  ['cour_parcel', 'Parcel for Tony! Another one!', 'cour'], ['bro_pay', 'Payment sent. Again. From work. Again.', 'bro'], ['bro_overtime', "We're doing overtime so Tony can buy a leaf blower.", 'bro'],
+];
+const TOOLS = [['18V Combi Drill', 149], ['Impact Driver', 129], ['Brushless Drill', 189], ['Circular Saw', 169], ['Jigsaw', 119], ['Orbital Sander', 99], ['Leaf Blower', 159], ['Multi-Tool', 109], ['Angle Grinder', 89], ['Mitre Saw', 349], ['Hedge Trimmer', 139], ['Torch (yellow)', 39], ['Battery 3-pack', 199], ['Wet & Dry Vac', 179], ['Radio (job site)', 129], ['Another Combi Drill', 149]];
+function starRow(X, Y, n, sz) { for (let j = 0; j < 3; j++) txt('★', X + j * sz * 1.05, Y, sz, j < n ? '#ffd23a' : 'rgba(255,255,255,.18)'); }
+function shade(a) { x.fillStyle = 'rgba(10,14,10,' + a + ')'; x.fillRect(0, 0, W, H); }
+function titleScene() {
+  SHOUT = null;
+  go({ home: true,
+    draw() {
+      garden(true, S.rank >= 2);
+      for (let i = 0; i < Math.min(S.tools, 14); i++) devoltBox(1620 + (i % 3) * 100, 520 - Math.floor(i / 3) * 70, 96, 66);
+      TONY(1260, 890, 470, { smug: true, armL: -.9 }); rr(1150, 590, 110, 150, 8, '#c9b48a', '#6a4a22', 4); for (let i = 0; i < 5; i++) line(1168, 620 + i * 22, 1240, 620 + i * 22, '#6a4a22', 3);
+      ROSE(1640, 890, 470, { armR: -.3 }); sledge(1760, 880, 1.05, -.2);
+      if ((T % 20) > 13) fox(1880, 900, 90, { flip: true, blink: (T % 3) > 2.8 });
+      x.save(); x.translate(80, 100); x.rotate(-.025);
+      rr(0, 0, 920, 330, 30, 'rgba(24,30,22,.9)', '#e8c860', 6);
+      txt("TONY'S", 40, 82, 76, '#e8c860', 'left', '900', '#1a1a10', 8); txt('RETIREMENT', 40, 180, 100, '#f4ead2', 'left', '900', '#1a1a10', 10); txt('PLAN', 40, 284, 100, '#7ac2e0', 'left', '900', '#10202a', 10);
+      txt('(Rosemary does it)', 520, 284, 34, '#f4ead2', 'left', '800');
+      x.restore();
+      bubble("I've drawn up\na plan.", 1240, 150, 360, '#fff', 1250, 300, 38);
+      txt('🏦 Pension pot: ' + money(S.pot), 110, 476, 30, '#f4ead2', 'left', '800', 'rgba(0,0,0,.6)', 6);
+      button('▶  START', 100, 520, 560, 150, '#3f7a4a', () => { if (!S.seen) { S.seen = true; save(); say('tony_plan', "Right. I've drawn up a plan.", 'tony'); } careerScene(); }, RANKS[S.rank], 58);
+      button('🏹 Archery', 100, 700, 270, 130, '#2a6a4a', () => briefScene({ type: 'archery', lvl: Math.min(3, 1 + Math.floor(S.rank / 2)), name: 'Archery Club', free: true }), null, 38);
+      button('🍗 Roast', 390, 700, 270, 130, '#9a4a2a', () => briefScene({ type: 'roast', lvl: Math.min(3, 1 + Math.floor(S.rank / 2)), name: 'Sunday Roast', free: true }), null, 38);
+      iconBtn('⚙️', 680, 700, 130, openSettings); iconBtn('🏆', 830, 700, 130, () => scoresScene('smash')); iconBtn('🧰', 980, 700, 130, garageScene);
+      txt('Player: ' + (S.name || 'Rosemary'), 690, 680, 26, '#f4ead2', 'left', '800', 'rgba(0,0,0,.6)', 5);
+      vign(.25);
+    } });
+}
+function garageScene() {
+  go({ home: false,
+    draw() {
+      x.fillStyle = lg(0, 0, 0, H, [[0, '#4a4a50'], [1, '#2a2a2e']]); x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 12; i++) line(0, 120 + i * 70, W, 120 + i * 70, 'rgba(0,0,0,.12)', 2);
+      rr(0, 830, W, 70, 0, '#5a5a5e');
+      const n = S.tools; for (let i = 0; i < Math.min(n, 60); i++) { const c = i % 12, r = Math.floor(i / 12); devoltBox(560 + c * 112, 740 - r * 92, 104, 86, TOOLS[i % TOOLS.length][0].split(' ')[0]); }
+      iconBtn('◀', 20, 18, 110, titleScene);
+      rr(150, 22, 860, 100, 26, 'rgba(20,24,16,.88)'); txt("🧰 TONY'S GARAGE", 180, 72, 44, '#f2c418');
+      rr(40, 160, 480, 400, 26, 'rgba(20,24,16,.88)');
+      txt('DeVOLT boxes: ' + n, 70, 210, 34, '#f2c418'); txt('Opened: 0', 70, 262, 30, '#f4ead2', 'left', '800'); txt('Used by Tony: 0', 70, 310, 30, '#f4ead2', 'left', '800');
+      txt('Used by Rosemary: ' + Math.min(n, 4), 70, 358, 30, '#f4ead2', 'left', '800');
+      txt('🦊 Foxes fed: ' + S.foxes, 70, 430, 32, '#f6a060'); txt('🦊 Cub visits: ' + S.cubs, 70, 480, 32, '#f6a060'); txt('🏦 Pot: ' + money(S.pot), 70, 530, 30, '#9fe38a');
+      TONY(330, 890, 300, { smug: true, armR: -.8 }); bubble(n ? "But this one's\nbrushless, love." : 'Must get some\npower tools.', 560, 380, 330, '#fff', 400, 560, 30);
+      if (n > 6) { ROSE(1840, 890, 330, { cross: true, frown: true }); bubble("I've already GOT\nfour of these.", 1760, 170, 380, '#fff', 1800, 290, 30); }
+    } });
+}
+let VIEW_RANK = 0;
+function careerScene() {
+  VIEW_RANK = Math.min(S.rank, 4);
+  go({ home: false,
+    draw() {
+      garden(false, VIEW_RANK >= 2); shade(.5);
+      iconBtn('◀', 20, 18, 110, titleScene);
+      rr(150, 22, 900, 100, 26, 'rgba(20,24,16,.88)'); rankBadge(210, 72, 74, VIEW_RANK); txt('CHAPTER ' + (VIEW_RANK + 1) + ': ' + RANKS[VIEW_RANK].toUpperCase(), 265, 58, 36, '#f4ead2');
+      txt('Stars this chapter: ' + rankStars(VIEW_RANK) + '/12 · need 6 for the next', 266, 100, 24, '#c9c2a2', 'left', '700');
+      if (VIEW_RANK > 0) iconBtn('‹', 1090, 18, 110, () => VIEW_RANK--);
+      if (VIEW_RANK < Math.min(S.rank, 4)) iconBtn('›', 1220, 18, 110, () => VIEW_RANK++);
+      rr(W - 470, 22, 450, 100, 26, 'rgba(20,24,16,.88)'); txt('🏦 ' + money(S.pot), W - 440, 72, 36, '#f4ead2');
+      const list = STAGES.map((s, i) => [s, i]).filter(([s]) => s.r === VIEW_RANK);
+      list.forEach(([s, i], k) => {
+        const X = 70 + k * 475, Y = 170, w = 440, h = 560, open = stageOpen(i), st = S.stars[i] || 0, ty = TYPES[s.type];
+        x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 20; rr(X, Y, w, h, 34, open ? ty.col : '#3a3a34'); x.restore();
+        rr(X + 10, Y + 10, w - 20, 240, 26, 'rgba(255,255,255,.12)'); txt(open ? ty.icon : '🔒', X + w / 2, Y + 135, 150, '#fff', 'center', '400');
+        txt(s.name, X + w / 2, Y + 300, s.name.length > 15 ? 34 : 40, '#fff', 'center', '900', 'rgba(0,0,0,.4)', 6);
+        txt(ty.who === 'rose' ? "Rosemary's job" : "Tony's job", X + w / 2, Y + 350, 26, 'rgba(255,255,255,.85)', 'center', '700');
+        for (let j = 0; j < 3; j++) txt('★', X + w / 2 - 80 + j * 80, Y + 430, 74, j < st ? '#ffd23a' : 'rgba(0,0,0,.35)', 'center');
+        if (open) { rr(X + 60, Y + h - 100, w - 120, 76, 38, 'rgba(0,0,0,.3)'); txt(st ? '↻ AGAIN' : '▶ GO', X + w / 2, Y + h - 62, 36, '#fff', 'center'); BTNS.push({ X, Y, w, h, cb: () => briefScene(Object.assign({ idx: i }, s)) }); }
+      });
+      if (S.rank >= 5) txt('Retirement Legends! Play any job again for a better score.', W / 2, 800, 32, '#ffd23a', 'center', '900', '#000', 6);
+      else txt('Pass each job (1★ or more) to unlock the next. Get 6★ this chapter to move on.', W / 2, 800, 30, '#f4ead2', 'center', '800', '#000', 6);
+    } });
+}
+function giftScene(st) {
+  const t0 = T; say('tony_gift', "Happy anniversary, love. You'll never guess what it is.", 'tony'); let opened = false, ot = 0;
+  go({ home: false,
+    draw() {
+      garden(false, false); shade(.25);
+      TONY(560, 890, 480, { smug: true, armL: -1.1, armR: -1.1 }); ROSE(1400, 890, 480, { cross: !opened, frown: !opened, armL: opened ? -2.4 : 0, armR: opened ? -2.4 : 0 });
+      if (!opened) { // tightly wrapped sledgehammer: you can see exactly what it is
+        x.save(); x.translate(860, 560); x.rotate(-.35);
+        rr(-16, -20, 32, 330, 12, '#d8344a', '#8a1a2a', 3); rr(-70, -80, 140, 76, 16, '#d8344a', '#8a1a2a', 3);
+        for (let i = 0; i < 9; i++) line(-16, 10 + i * 34, 16, 26 + i * 34, 'rgba(255,255,255,.35)', 3);
+        line(-70, -42, 70, -42, '#f2d21e', 10); line(0, -80, 0, 310, '#f2d21e', 10);
+        ell(-22, -96, 26, 16, '#f2d21e'); ell(22, -96, 26, 16, '#f2d21e'); ell(0, -92, 10, 10, '#c9a21a');
+        x.restore(); txt('🏷️ To Rosemary, love Tony x', 860, 330, 32, '#fff', 'center', '900', '#000', 6);
+      } else { ot += DT; sledge(1220, 520 - Math.min(1, ot * 2) * 80, 1.4, -2.6); for (let i = 0; i < 14; i++) { const a = i * .45, d = ot * 500; rr(960 + Math.cos(a) * d, 520 + Math.sin(a) * d * .6 + ot * ot * 200, 30, 20, 4, i % 2 ? '#d8344a' : '#f2d21e'); } }
+      if (T - t0 > 1.6 && !opened) button('🎁 Rip it open', W / 2 - 300, 760, 600, 130, '#b8344a', () => { opened = true; SFX.crack(); say('rose_sledge', "…It's a sledgehammer, Tony.", 'rose'); S.gift = true; save(); }, null, 50);
+      if (opened && ot > 1.2) button('▶ Get smashing', W / 2 - 300, 760, 600, 130, '#3f7a4a', () => briefScene(st), null, 50);
+      drawShout(150);
+    } });
+}
+function briefScene(st) {
+  if (st.type === 'smash' && !S.gift && !st.free) return giftScene(st);
+  const ty = TYPES[st.type];
+  const quote = { smash: 'Mind Gerald\nthe gnome!', deck: "I'll supervise.", roast: "When's dinner,\nlove?", archery: "She gets that\nfrom me.", photos: 'Every photo.\nIn order.', tree: "We're descended\nfrom royalty.\nProbably." }[st.type];
+  go({ home: false,
+    draw() {
+      garden(false, S.rank >= 2); shade(.6);
+      rr(150, 90, 1120, 720, 40, 'rgba(22,28,20,.95)', '#e8c860', 6);
+      txt(ty.icon, 290, 250, 170, '#fff', 'center', '400');
+      txt(st.name.toUpperCase(), 420, 210, st.name.length > 16 ? 50 : 64, '#f4ead2');
+      txt(st.free ? 'Free play' : (ty.who === 'rose' ? "Rosemary's job" : "Tony's job") + ' · Chapter ' + (STAGES[st.idx].r + 1), 422, 280, 30, '#c9c2a2', 'left', '700');
+      const words = ty.how.split(' '); let ln = '', yy = 430; x.font = '900 44px "Arial Black",Arial';
+      for (const w2 of words) { if (x.measureText(ln + w2).width > 980) { txt(ln, 220, yy, 44, '#fff'); ln = ''; yy += 62; } ln += w2 + ' '; } txt(ln, 220, yy, 44, '#fff');
+      txt('Difficulty: ' + ['Gentle', 'Normal', 'Tricky'][S.diff] + '  (change in ⚙️)', 220, 690, 28, '#c9c2a2', 'left', '700');
+      TONY(1640, 880, 500, { smug: true, armL: -.8 });
+      bubble(quote, 1640, 160, 400, '#fff', 1600, 290, 36);
+      button('◀ Back', 190, 720, 300, 120, '#5a4a2a', () => st.free ? titleScene() : careerScene(), null, 40);
+      button('▶ GO!', 900, 700, 340, 150, '#3f7a4a', () => playScene(st), null, 64);
+    } });
+}
+function playScene(st) {
+  const g = GAMES[st.type](st.lvl); let paused = false, endT = null;
+  const fx = { next: 8 + Math.random() * 10, on: null, bonus: 0, fed: 0 };
+  go({ home: false,
+    update(dt) {
+      if (paused) return; if (g.timers) for (const tm of g.timers.slice()) { tm.t -= dt; if (tm.t <= 0) { g.timers.splice(g.timers.indexOf(tm), 1); tm.fn(); } } g.update(dt); if (g.done && endT === null) endT = T;
+      if (g.outdoor && !g.done) { fx.next -= dt;
+        if (!fx.on && fx.next <= 0) { const cub = S.foxes >= 4 && Math.random() < .45; fx.on = { t: 0, cub, x: 1500 + Math.random() * 300, y: 610 + Math.random() * 40 }; }
+        if (fx.on) { fx.on.t += dt; if (fx.on.t > (fx.on.fed ? 1.6 : 4.2)) { fx.on = null; fx.next = 12 + Math.random() * 12; } } }
+      if (endT !== null && T - endT > .9) { const r = Object.assign({}, g.result); if (fx.bonus) { r.score += fx.bonus; r.detail += ' · 🦊 ×' + fx.fed; } resultScene(st, r); }
+    },
+    draw() {
+      g.draw();
+      if (fx.on) { const f = fx.on, a = Math.min(1, f.t * 3); x.globalAlpha = f.fed ? Math.max(0, 1 - (f.t - 1) * 2) : a;
+        fox(f.x, f.y, f.cub ? 70 : 110, { hop: f.fed, blink: (T % 2.5) > 2.35 }); if (f.cub) fox(f.x + 90, f.y + 10, 60, { hop: f.fed });
+        if (f.fed) ell(f.x - 70, f.y, 38, 12, '#c9c9d0', '#888', 3); else { ell(f.x, f.y - 140, 46, 46, 'rgba(255,255,255,.85)'); txt('🍖', f.x, f.y - 138, 50, '#000', 'center', '400'); }
+        x.globalAlpha = 1; }
+      hud(g.title, g.sub, () => { paused = true; });
+      drawShout(g.shoutY);
+      if (paused) {
+        shade(.7); txt('PAUSED', W / 2, 260, 110, '#f4ead2', 'center', '900', '#000', 10);
+        BTNS = [];
+        button('▶ Carry on', W / 2 - 300, 360, 600, 150, '#3f7a4a', () => { paused = false; }, null, 54);
+        button('🏠 Back to the house', W / 2 - 300, 540, 600, 130, '#7a2f2a', () => st.free ? titleScene() : careerScene(), null, 44);
+      }
+    },
+    down(p) {
+      if (paused || g.done) return;
+      const f = fx.on; if (f && !f.fed && Math.abs(p.x - f.x) < 140 && p.y > f.y - 200 && p.y < f.y + 40) {
+        f.fed = true; f.t = 1; fx.fed++; fx.bonus += f.cub ? 150 : 100; S.foxes++; if (f.cub) S.cubs++; save(); SFX.coin(); if (fx.fed === 1) say('rose_fox', 'Hello, sweetheart. Here you go.', 'rose', true); return; }
+      if (g.down) g.down(p);
+    },
+    move(p) { if (!paused && g.move) g.move(p); },
+    up(p) { if (g.onUp) g.onUp(p); },
+  });
+}
+function bonusResult(st, r) {
+  S.pot += r.prize || 0; const lb = S.lb.bonus = S.lb.bonus || []; lb.push({ n: S.name || 'Rosemary', s: r.score, st: r.stars, d: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }); lb.sort((a, b) => b.s - a.s); lb.splice(10); save();
+  if (r.stars >= 3) SFX.cheer(); else SFX.good();
+  const after = st.after;
+  go({ home: false,
+    draw() {
+      garden(true, S.rank >= 2); shade(.55);
+      rr(250, 120, 1100, 640, 40, 'rgba(22,28,20,.95)', '#e8c860', 6);
+      txt('🍎 BONUS DONE', 800, 210, 64, '#ffd23a', 'center', '900', '#000', 8);
+      txt(r.detail, 800, 320, 40, '#f4ead2', 'center');
+      txt('+' + money(r.prize || 0) + ' into the pension pot', 800, 400, 44, '#9fe38a', 'center');
+      txt('🏦 Pot now ' + money(S.pot), 800, 470, 34, '#c9c2a2', 'center', '800');
+      button('▶ Carry on', 550, 560, 500, 150, '#3f7a4a', () => after ? after() : titleScene(), null, 54);
+      TONY(1640, 880, 460, { smug: true, armR: -1.2 }); bubble(r.prize ? "I'll mind\nthat, love." : 'Poor Gerald.', 1640, 180, 340, '#fff', 1620, 300, 36);
+    } });
+}
+function resultScene(st, r) {
+  if (st.type === 'bonus') return bonusResult(st, r);
+  let promoted = false, newBest = false;
+  if (!st.free) {
+    const prev = S.stars[st.idx] || 0; if (r.stars > prev) S.stars[st.idx] = r.stars;
+    const k = 's' + st.idx; if (!S.best[k] || r.score > S.best[k]) { S.best[k] = r.score; newBest = true; }
+    const rk = STAGES[st.idx].r, last = STAGES.map((s, i) => [s, i]).filter(([s]) => s.r === rk).pop()[1];
+    if (rk === S.rank && (S.stars[last] || 0) > 0 && rankStars(rk) >= 6 && S.rank < 5) { S.rank++; promoted = true; }
+  } else { const k = 'free_' + st.type; if (!S.best[k] || r.score > S.best[k]) { S.best[k] = r.score; newBest = true; } }
+  const lb = S.lb[st.type] = S.lb[st.type] || []; const entry = { n: S.name || 'Rosemary', s: r.score, st: r.stars, d: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) };
+  lb.push(entry); lb.sort((a, b) => b.s - a.s); lb.splice(10); const place = lb.indexOf(entry) + 1;
+  // the running joke: Tony buys tools, the brothers top up the pot
+  let ev = null;
+  if (Math.random() < .55) { const t = TOOLS[S.tools % TOOLS.length]; S.tools++; S.deliveries++; S.pot -= t[1]; ev = { kind: 'tool', name: t[0], cost: t[1] }; }
+  else if (S.pot < 24600 || Math.random() < .5) { const amt = 400 + Math.floor(Math.random() * 6) * 100; S.pot += amt; ev = { kind: 'bro', amt }; }
+  save();
+  setTimeout(() => {
+    if (r.stars >= 3) { SFX.cheer(); say(ty() === 'rose' ? 'tony_told' : 'tony_well', ty() === 'rose' ? 'I taught her that.' : 'Well done us.', 'tony'); }
+    else if (r.stars >= 1) { SFX.good(); say('rose_good', "Not bad. I'll take that.", 'rose'); }
+    else { SFX.bad(); say('rose_again', 'Again. Properly this time.', 'rose'); }
+  }, 50);
+  function ty() { return TYPES[st.type].who; }
+  let evT = 0; const evAt = 2.2; let evSaid = false;
+  const nextIdx = !st.free && st.idx + 1 < STAGES.length && stageOpen(st.idx + 1) ? st.idx + 1 : null;
+  const bonusOk = r.stars >= 1 && st.type !== 'archery'; let bonusTaken = false;
+  go({ home: false,
+    update(dt) { evT += dt; if (ev && evT > evAt && !evSaid) { evSaid = true; if (ev.kind === 'tool') { SFX.van(); say('cour_parcel', 'Parcel for Tony! Another one!', 'cour'); setTimeout(() => say(S.tools % 3 ? 'tony_brushless' : 'rose_four', S.tools % 3 ? "But this one's brushless, love." : "Tony, I've already GOT four of these.", S.tools % 3 ? 'tony' : 'rose'), 2200); } else { SFX.coin(); { const bp = Math.random() < .5; say(bp ? 'bro_pay' : 'bro_overtime', bp ? 'Payment sent. Again. From work. Again.' : "We're doing overtime so Tony can buy a leaf blower.", 'bro'); } } } },
+    draw() {
+      garden(true, S.rank >= 2); shade(.55);
+      rr(150, 70, 1200, 760, 40, 'rgba(22,28,20,.95)', '#e8c860', 6);
+      txt(r.stars >= 3 ? 'BRILLIANT!' : r.stars === 2 ? 'VERY GOOD' : r.stars === 1 ? 'THAT’LL DO' : 'TRY AGAIN 💪', 750, 160, 66, r.stars ? '#ffd23a' : '#ff9a7a', 'center', '900', '#000', 8);
+      for (let j = 0; j < 3; j++) { const sz = 150 * Math.min(1, Math.max(0, (T - SCENE.t0) * 3 - j * .6)); txt('★', 520 + j * 230, 330, sz, j < r.stars ? '#ffd23a' : 'rgba(255,255,255,.12)', 'center'); }
+      txt((S.name || 'Rosemary') + ': ' + r.score + ' points' + (newBest ? '  · NEW BEST!' : ''), 750, 470, 48, '#f4ead2', 'center');
+      txt(r.detail, 750, 528, 30, '#c9c2a2', 'center', '700');
+      if (place) txt('🏆 #' + place + ' on the ' + TYPES[st.type].label + ' leaderboard', 750, 585, 32, '#ffd23a', 'center', '900');
+      button('↻ Again', 200, 640, 330, 140, '#5a4a2a', () => briefScene(st), null, 48);
+      if (bonusOk && !bonusTaken) { const go2 = promoted ? promoScene : nextIdx !== null ? () => briefScene(Object.assign({ idx: nextIdx }, STAGES[nextIdx])) : () => st.free ? titleScene() : careerScene();
+        button('🍎 BONUS ROUND!', 560, 630, 760, 160, '#8a2a1e', () => { bonusTaken = true; playScene({ type: 'bonus', lvl: Math.min(3, 1 + Math.floor(S.rank / 2)), name: 'Bonus', free: true, after: go2 }); }, 'Shoot apples for the pension pot', 56); }
+      else if (promoted) button('🎉 NEXT CHAPTER!', 560, 630, 760, 160, '#b8860b', promoScene, null, 54);
+      else if (nextIdx !== null && r.stars) button('▶ Next job', 560, 640, 400, 140, '#3f7a4a', () => briefScene(Object.assign({ idx: nextIdx }, STAGES[nextIdx])), null, 46);
+      if (!(bonusOk && !bonusTaken)) button('🏠 House', nextIdx !== null && r.stars && !promoted ? 990 : 560, 640, 330, 140, '#2f4a6a', () => st.free ? titleScene() : careerScene(), null, 44);
+      if (ty() === 'rose') { ROSE(1560, 880, 470, { armL: r.stars >= 3 ? -2.6 : 0, armR: r.stars >= 3 ? -2.6 : 0, frown: !r.stars }); TONY(1820, 880, 400, { smug: true, armR: -1.2 }); }
+      else { TONY(1620, 880, 480, { smug: r.stars >= 2, frown: !r.stars, armL: r.stars >= 3 ? -2.6 : 0, armR: r.stars >= 3 ? -2.6 : 0 }); }
+      if (ev && evT > evAt) { const s2 = Math.min(1, (evT - evAt) * 4);
+        x.save(); x.translate(1640, 130); x.scale(s2, s2);
+        if (ev.kind === 'tool') { rr(-330, -70, 660, 140, 26, '#f2c418', '#1a1a1a', 6); devoltBox(-310, -54, 120, 108); txt('📦 DeVOLT delivery for Tony', -170, -20, 30, '#1a1a1a'); txt(ev.name + '  −' + money(ev.cost), -170, 28, 32, '#7a1a1a'); }
+        else { rr(-330, -70, 660, 140, 26, '#2a5a3a', '#9fe38a', 6); txt('💼 PAYMENT RECEIVED', -300, -20, 32, '#9fe38a'); txt(BRO() + ' (still at work) +' + money(ev.amt), -300, 28, 26, '#f4ead2', 'left', '800');
+          x.save(); x.translate(240, 60); x.scale(.25, .25); BROTHER(-90, 0, 400, 1, { frown: true }); BROTHER(90, 0, 400, 2, { frown: true }); x.restore(); }
+        x.restore(); }
+      drawShout(792);
+    } });
+}
+function promoScene() {
+  const r = S.rank; setTimeout(() => { SFX.cheer(); say(r === 2 ? 'tony_our' : 'tony_well', r === 2 ? 'Lovely, isn’t it? Our deck. I project-managed it.' : 'Well done us.', 'tony'); }, 600);
+  go({ home: false,
+    draw() {
+      garden(true, r >= 2); shade(.4);
+      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + T * .2; poly([W / 2, 420, W / 2 + Math.cos(a) * 1400, 420 + Math.sin(a) * 1400, W / 2 + Math.cos(a + .08) * 1400, 420 + Math.sin(a + .08) * 1400], 'rgba(255,220,120,.07)'); }
+      const s = Math.min(1, (T - SCENE.t0) * 1.5); rankBadge(W / 2, 380, 220 * s, r);
+      txt('NEW CHAPTER!', W / 2, 90, 80, '#ffd23a', 'center', '900', '#000', 10);
+      txt(RANKS[r].toUpperCase(), W / 2, 590, 70, '#f4ead2', 'center', '900', '#000', 10);
+      txt(r === 5 ? 'The deck is done, the tree goes back to 1780, and the pot is… still there.' : 'Rosemary did the work. Tony did the paperwork.', W / 2, 655, 32, '#f4ead2', 'center', '700', '#000', 6);
+      ROSE(330, 890, 460, { armL: -2.5, armR: -2.5 }); TONY(1640, 890, 460, { smug: true, armR: -1.3 });
+      button('▶ Carry on', W / 2 - 280, 718, 560, 150, '#3f7a4a', () => { if (r === 5) titleScene(); else careerScene(); }, null, 54);
+      drawShout(150);
+    } });
+}
+function scoresScene(tab) {
+  go({ home: false,
+    draw() {
+      x.fillStyle = lg(0, 0, 0, H, [[0, '#26301f'], [1, '#141a10']]); x.fillRect(0, 0, W, H);
+      iconBtn('◀', 20, 18, 110, titleScene);
+      txt('🏆 SCORES', 160, 74, 60, '#ffd23a', 'left', '900', '#000', 8);
+      const tabs = Object.keys(TYPES).concat(['career']);
+      tabs.forEach((k, i) => { const X = 40 + (i % 2) * 290, Y = 150 + Math.floor(i / 2) * 150, on = k === tab;
+        rr(X, Y, 270, 130, 28, on ? '#ffd23a' : 'rgba(255,255,255,.1)', on ? '#fff' : null, 4);
+        txt(k === 'career' ? '📖' : TYPES[k].icon, X + 50, Y + 66, 54, '#fff', 'center', '400'); txt(k === 'career' ? 'Story' : TYPES[k].label, X + 92, Y + 66, k === 'career' ? 30 : 24, on ? '#1d1b14' : '#f4ead2');
+        BTNS.push({ X, Y, w: 270, h: 130, cb: () => scoresScene(k) }); });
+      rr(640, 140, 1320, 740, 34, 'rgba(10,12,8,.75)', '#e8c860', 4);
+      if (tab === 'career') {
+        const total = S.stars.reduce((a, b) => a + (b || 0), 0);
+        rankBadge(740, 240, 110, S.rank); txt(RANKS[S.rank].toUpperCase(), 820, 215, 44, '#f4ead2'); txt('Stars: ' + total + ' / 60 · 🦊 ' + S.foxes + ' fed · 📦 ' + S.tools + ' boxes', 822, 268, 28, '#ffd23a', 'left', '800');
+        STAGES.forEach((stg, i) => { const col = Math.floor(i / 10), row = i % 10, X = 690 + col * 640, Y = 330 + row * 52;
+          txt((stg.r + 1) + ' · ' + stg.name, X, Y, 24, stageOpen(i) ? '#f4ead2' : '#6a6a5a', 'left', '800');
+          starRow(X + 390, Y, S.stars[i] || 0, 28); txt(S.best['s' + i] ? S.best['s' + i] : '–', X + 590, Y, 24, '#c9c2a2', 'right', '700'); });
+      } else {
+        const lb = S.lb[tab] || [];
+        txt(TYPES[tab].label.toUpperCase() + ' · TOP 10', 690, 200, 40, '#f4ead2');
+        txt('Name', 760, 262, 24, '#c9c2a2', 'left', '700'); txt('Stars', 1310, 262, 24, '#c9c2a2', 'left', '700'); txt('Score', 1700, 262, 24, '#c9c2a2', 'right', '700'); txt('Date', 1910, 262, 24, '#c9c2a2', 'right', '700');
+        if (!lb.length) txt('No scores yet. Get stuck in!', 1300, 520, 40, '#cfc6a0', 'center');
+        lb.forEach((e, i) => { const Y = 312 + i * 55; if (i % 2 === 0) rr(670, Y - 26, 1260, 52, 14, 'rgba(255,255,255,.05)');
+          txt(['🥇', '🥈', '🥉'][i] || (i + 1) + '.', 712, Y, i < 3 ? 34 : 28, '#f4ead2', 'center', i < 3 ? '400' : '900');
+          txt(e.n, 760, Y, 30, i === 0 ? '#ffd23a' : '#f4ead2'); starRow(1310, Y, e.st, 30);
+          txt(e.s, 1700, Y, 32, '#f4ead2', 'right'); txt(e.d, 1910, Y, 24, '#c9c2a2', 'right', '700'); });
+        button('🗑 Reset this board', 40, 760, 560, 110, '#7a2f2a', () => { if (confirm('Clear the ' + TYPES[tab].label + ' leaderboard?')) { S.lb[tab] = []; save(); } }, null, 34);
+      }
+    } });
+}
+
+/* ---------- settings (HTML panel) ---------- */
+const $ = id => document.getElementById(id);
+let cropImg = null, cropS = 1, cropX = 0, cropY = 0, FWHO = 'tony';
+function drawCrop() {
+  const c = $('crop'), g2 = c.getContext('2d'); g2.fillStyle = '#222'; g2.fillRect(0, 0, 240, 240);
+  if (cropImg) { const base = 240 / Math.min(cropImg.width, cropImg.height), s = base * cropS; g2.drawImage(cropImg, 120 - cropImg.width * s / 2 + cropX, 120 - cropImg.height * s / 2 + cropY, cropImg.width * s, cropImg.height * s); }
+  else if (S.faces[FWHO]) { const i = new Image(); i.onload = () => g2.drawImage(i, 0, 0, 240, 240); i.src = S.faces[FWHO]; }
+  else { g2.fillStyle = '#e8c860'; g2.font = '900 26px Arial'; g2.textAlign = 'center'; g2.fillText('No photo yet', 120, 128); }
+}
+function syncSettings() {
+  $('pname').value = S.name || ''; $('bro1').value = S.bro1; $('bro2').value = S.bro2; $('wb1').textContent = S.bro1; $('wb2').textContent = S.bro2;
+  [...$('diffRow').children].forEach(b => b.classList.toggle('on', +b.dataset.d === S.diff));
+  [...$('whoRow').children].forEach(b => b.classList.toggle('on', b.dataset.w === FWHO));
+  $('vOn').textContent = S.voice ? '🗣️ Voices on' : '🔇 Voices off'; $('vOn').classList.toggle('on', S.voice); $('vol').value = S.vol;
+}
+function openSettings() {
+  $('set').style.display = 'block'; syncSettings(); drawCrop();
+  const vl = $('vlist'); if (!vl.childElementCount) VOICE_LIST.forEach(([k, t, w]) => { const b = document.createElement('button'); b.textContent = (GAME_VOICES[k] ? '▶ ' : '💬 ') + WHO[w][0] + ': ' + t; b.onclick = () => say(k, t, w); vl.appendChild(b); });
+}
+$('setX').onclick = () => { $('set').style.display = 'none'; };
+$('pname').oninput = e => { S.name = e.target.value.trim().slice(0, 12) || 'Rosemary'; save(); };
+$('bro1').oninput = e => { S.bro1 = e.target.value.trim().slice(0, 12) || 'Barry'; save(); $('wb1').textContent = S.bro1; };
+$('bro2').oninput = e => { S.bro2 = e.target.value.trim().slice(0, 12) || 'Colin'; save(); $('wb2').textContent = S.bro2; };
+$('whoRow').onclick = e => { const w = e.target.dataset.w; if (w) { FWHO = w; cropImg = null; syncSettings(); drawCrop(); } };
+$('resetLb').onclick = () => { if (confirm('Clear every leaderboard?')) { S.lb = {}; save(); } };
+$('diffRow').onclick = e => { const d = e.target.dataset.d; if (d !== undefined) { S.diff = +d; save(); syncSettings(); } };
+$('vOn').onclick = () => { S.voice = !S.voice; save(); syncSettings(); };
+$('vol').oninput = e => { S.vol = +e.target.value; save(); if (MASTER) MASTER.gain.value = S.vol; };
+$('faceIn').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const i = new Image(); i.onload = () => { cropImg = i; cropS = 1; cropX = cropY = 0; $('zoom').value = 1; drawCrop(); }; i.src = rd.result; }; rd.readAsDataURL(f); e.target.value = ''; };
+$('zoom').oninput = e => { cropS = +e.target.value; drawCrop(); };
+let cdrag = null;
+$('crop').addEventListener('pointerdown', e => { cdrag = { x: e.clientX, y: e.clientY, cx: cropX, cy: cropY }; $('crop').setPointerCapture(e.pointerId); });
+$('crop').addEventListener('pointermove', e => { if (!cdrag) return; cropX = cdrag.cx + e.clientX - cdrag.x; cropY = cdrag.cy + e.clientY - cdrag.y; drawCrop(); });
+$('crop').addEventListener('pointerup', () => cdrag = null);
+$('faceSave').onclick = () => { if (!cropImg) return; const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage($('crop'), 0, 0, 256, 256); S.faces[FWHO] = c.toDataURL('image/jpeg', .85); save(); loadFace(); cropImg = null; drawCrop(); $('faceSave').textContent = '✔ Saved'; setTimeout(() => $('faceSave').textContent = '✔ Use this face', 1500); };
+$('faceDel').onclick = () => { delete S.faces[FWHO]; cropImg = null; save(); loadFace(); drawCrop(); };
+$('reset').onclick = () => { if (confirm('Wipe all progress and start retirement again?')) { Object.assign(S, { stars: [], best: {}, rank: 0, seen: false, pot: 25000, tools: 0, foxes: 0, cubs: 0, gift: false, deliveries: 0 }); save(); $('set').style.display = 'none'; titleScene(); } };
+
+titleScene();
+requestAnimationFrame(loop);
+
+</script></body></html>

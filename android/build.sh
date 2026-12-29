@@ -127,6 +127,18 @@ if sys.argv[2] == 'orrible-little-men':
     d.ellipse((226, 100, 286, 160), fill=(227, 198, 106))
     d.polygon([(110, 222), (402, 222), (360, 272), (152, 272)], fill=(17, 17, 17))
     im.save(sys.argv[1]); sys.exit(0)
+if sys.argv[2] == 'tonys-retirement':
+    # sledgehammer over a garden-green tile, with a yellow power-tool box
+    d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(63, 122, 74))
+    d.rectangle((0, 380, S, S), fill=(176, 122, 70))
+    for i in range(5): d.line((0, 392 + i * 24, S, 392 + i * 24), fill=(140, 92, 48), width=4)
+    m = Image.new('L', (S, S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=255)
+    d.rounded_rectangle((60, 250, 230, 380), 10, fill=(242, 196, 24), outline=(26, 26, 26), width=8)
+    d.rectangle((60, 330, 230, 380), fill=(26, 26, 26))
+    d.line((300, 120, 420, 420), fill=(184, 135, 74), width=34)
+    d.polygon([(220, 110), (360, 52), (392, 128), (252, 186)], fill=(74, 78, 86), outline=(34, 37, 42))
+    im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', (S, S), 0), m))
+    im.save(sys.argv[1]); sys.exit(0)
 if sys.argv[2] == 'fairview-fixers':
     # paint roller over a green Fairview tile with a yellow spirit level
     d.rounded_rectangle((0, 0, S - 1, S - 1), 110, fill=(31, 111, 92))

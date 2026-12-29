@@ -3,5 +3,6 @@
 exclude:
   - games/play/christmas-bingo.html
   - games/play/orrible-little-men.html
+  - games/play/tonys-retirement.html
   - android
   - CLAUDE.md

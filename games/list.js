@@ -1,7 +1,7 @@
 // The list of games in the arcade.
 // Used by the menu (index.html) AND the offline cache (sw.js).
 // When a game is added or changed: add/update its entry and bump VERSION.
-self.ARCADE_VERSION = 25;
+self.ARCADE_VERSION = 26;
 
 self.ARCADE_GAMES = [
   {
@@ -94,6 +94,17 @@ self.ARCADE_GAMES = [
     colour: "#4F5D2F",
     by: "Family",
     added: "2026-12-28",
+    hidden: true, // grown-ups' game
+    appOnly: true, // phone app only, never on the website
+    orient: "landscape"
+  },
+  {
+    file: "tonys-retirement.html",
+    name: "Tony's Retirement Plan",
+    emoji: "🔨",
+    colour: "#3F7A4A",
+    by: "Family",
+    added: "2026-12-29",
     hidden: true, // grown-ups' game
     appOnly: true, // phone app only, never on the website
     orient: "landscape"
