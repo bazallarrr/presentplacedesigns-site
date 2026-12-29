@@ -251,6 +251,7 @@ function person(X, Y, s, o) {
     rr(-22, 0, 44, 150, 20, top); ell(0, 160, 22, 21, o.gloves || skin); x.restore(); };
   arm(-1); arm(1);
   rr(-20, -360, 40, 30, 10, skin);
+  const scarf = () => { if (!o.scarf) return; rr(-50, -362, 100, 40, 18, o.scarf); rr(14, -340, 30, 110, 10, o.scarf); rr(14, -244, 30, 16, 4, 'rgba(0,0,0,.25)'); };
   const hx = 0, hy = -422;
   if (o.hairBack) { x.beginPath(); x.ellipse(hx, hy - 4, 66, 74, 0, 0, Math.PI * 2); x.fillStyle = o.hairBack; x.fill(); rr(-66, hy - 10, 132, 70, 30, o.hairBack); }
   ell(hx, hy, 58, 64, skin); ell(hx - 57, hy + 4, 11, 16, skin); ell(hx + 57, hy + 4, 11, 16, skin);
@@ -269,13 +270,22 @@ function person(X, Y, s, o) {
   if (o.glasses) { x.save(); x.globalAlpha = photo ? .85 : 1; ell(hx - 21, hy, 17, 14, 'rgba(200,230,255,.18)', '#2a2a2a', 4); ell(hx + 21, hy, 17, 14, 'rgba(200,230,255,.18)', '#2a2a2a', 4); line(hx - 4, hy, hx + 4, hy, '#2a2a2a', 4); x.restore(); }
   if (!photo) {
     if (o.bald) { x.beginPath(); x.ellipse(hx - 46, hy - 16, 14, 26, .2, 0, Math.PI * 2); x.ellipse(hx + 46, hy - 16, 14, 26, -.2, 0, Math.PI * 2); x.fillStyle = o.hair || '#c8c8c8'; x.fill(); ell(hx - 14, hy - 44, 18, 9, 'rgba(255,255,255,.35)'); }
+    else if (o.shortHair) { // short, full, receding slightly at the temples
+      x.fillStyle = o.hair; x.beginPath(); x.moveTo(hx - 60, hy - 4); x.quadraticCurveTo(hx - 64, hy - 70, hx - 20, hy - 74); x.quadraticCurveTo(hx - 30, hy - 52, hx - 24, hy - 46); x.quadraticCurveTo(hx, hy - 56, hx + 24, hy - 46); x.quadraticCurveTo(hx + 30, hy - 52, hx + 20, hy - 74); x.quadraticCurveTo(hx + 64, hy - 70, hx + 60, hy - 4); x.lineTo(hx + 52, hy - 8); x.quadraticCurveTo(hx + 50, hy - 40, hx + 36, hy - 50); x.lineTo(hx - 36, hy - 50); x.quadraticCurveTo(hx - 50, hy - 40, hx - 52, hy - 8); x.closePath(); x.fill();
+      x.beginPath(); x.ellipse(hx, hy - 62, 46, 18, 0, Math.PI, 0); x.fill(); for (let i = 0; i < 6; i++) line(hx - 40 + i * 16, hy - 70, hx - 36 + i * 16, hy - 58, 'rgba(255,255,255,.18)', 3); }
+    else if (o.curly) { // full, a little curly, darker with some grey
+      x.fillStyle = o.hair; x.beginPath(); x.ellipse(hx, hy - 22, 68, 56, 0, Math.PI, 0); x.fill(); rr(hx - 70, hy - 26, 30, 78, 14, o.hair); rr(hx + 40, hy - 26, 30, 78, 14, o.hair);
+      for (let i = 0; i < 13; i++) { const a = Math.PI * (1 + i / 12), r = 62; ell(hx + Math.cos(a) * r * 1.08, hy - 22 + Math.sin(a) * r * .95, 17, 15, i % 3 === 1 ? o.grey : o.hair); }
+      for (let i = 0; i < 3; i++) { ell(hx - 62, hy + 2 + i * 20, 15, 14, i === 1 ? o.grey : o.hair); ell(hx + 62, hy + 2 + i * 20, 15, 14, i === 2 ? o.grey : o.hair); }
+      for (let i = 0; i < 4; i++) x.beginPath(), x.arc(hx - 34 + i * 22, hy - 48, 9, Math.PI, 0), x.strokeStyle = i % 2 ? o.grey : 'rgba(255,255,255,.12)', x.lineWidth = 4, x.stroke(); }
     else if (o.hair) { x.beginPath(); x.ellipse(hx, hy - 30, 62, 42, 0, Math.PI, 0); x.fillStyle = o.hair; x.fill(); if (o.bob) { rr(-64, hy - 36, 26, 74, 12, o.hair); rr(38, hy - 36, 26, 74, 12, o.hair); } }
   }
+  scarf();
   if (o.hat) { ell(hx, hy - 44, 74, 16, o.hat); rr(hx - 46, hy - 92, 92, 52, 18, o.hat); }
   x.restore();
 }
-const TONY = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'tony', bald: true, hair: '#cfcfcf', glasses: true, cardigan: true, top: '#7a8a6a', legs: '#5a5040', wrinkles: true }, o));
-const ROSE = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'rose', hair: '#d9d4cc', bob: true, top: '#3f6b8a', fleece: true, legs: '#2f3a4a', gloves: '#c9a33a', shoes: '#4a3a2a' }, o));
+const TONY = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'tony', shortHair: true, hair: '#8a8580', glasses: true, top: '#2f5a9a', legs: '#2a2a30', scarf: '#1f4a2e', wrinkles: true }, o));
+const ROSE = (X, Y, s, o) => person(X, Y, s, Object.assign({ face: 'rose', curly: true, hair: '#4a3628', grey: '#8d847b', top: '#3f6b8a', fleece: true, legs: '#b8322e', gloves: '#c9a33a', shoes: '#4a3a2a' }, o));
 const BROTHER = (X, Y, s, n, o) => person(X, Y, s, Object.assign({ face: n === 1 ? 'bro1' : 'bro2', hair: n === 1 ? '#6a6a6a' : '#5a4632', top: '#2a3a5a', legs: '#2a2a30', cardigan: false, frown: true, shoes: '#111' }, o));
 
 /* ---------- foxes ---------- */
